@@ -109,6 +109,9 @@ for c,sup in [(Home,Activity),(Client,WebClient),(Player,Listening),(Sat,SatEven
 
 b=d.code(Home,'onCreate',V,Bundle)
 b.call('p',[14,15],Activity,'onCreate',V,Bundle)
+b.string(0,'eagle.open') # for Start, below
+b.string(1,'1')
+b.call('s',[0,1],'Ljava/lang/System;','setProperty',String,String,String)
 b.call('v',[14],Activity,'getWindow',Window,out=0)
 b.num(1,1152) # FULLSCREEN | KEEP_SCREEN_ON
 b.call('v',[0,1],Window,'addFlags',V,I)
@@ -1381,9 +1384,14 @@ b.call('i',[0],Editor,'commit',Z)
 b.ret()
 
 # The stereo has started: open the dashboard. Android 10 and newer only allow this for the
-# home app, or with "display over other apps".
+# home app, or with "display over other apps". On a slow stereo this message comes a minute late.
+# If the dashboard has been open by then, stay away: opening it again would close whatever the
+# driver is looking at, such as the map or Android's question about the location.
 b=d.code(Start,'onReceive',V,Context,Intent)
 b.label('begin')
+b.string(0,'eagle.open')
+b.call('s',[0],'Ljava/lang/System;','getProperty',String,String,out=0)
+b.nz(0,'end')
 b.string(0,'eagle')
 b.num(1,0)
 b.call('v',[14,0,1],Context,'getSharedPreferences',Prefs,String,I,out=0)

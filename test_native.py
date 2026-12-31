@@ -264,7 +264,7 @@ class Phone:
         self.o.update(o)
         self.labels=[('Radio','com.vendor.radio','com.vendor.radio.Main'),("Bob's \"Music\"\nPlayer",'org.music','org.music.Go'),('نقشہ','pk.maps','pk.maps.M')]
         self.m=Machine(d,self.api);self.home=Obj(APP+'Home;');self.client=None
-        self.said=[];self.tts=0;self.sat=None;self.cmds=[];self.played=[];self.focus=0;self.knob=[];self.link=None;self.links=0;self.receiver=None;self.actions=[];self.sent=[]
+        self.said=[];self.tts=0;self.sat=None;self.cmds=[];self.played=[];self.focus=0;self.knob=[];self.link=None;self.links=0;self.receiver=None;self.actions=[];self.sent=[];self.props={}
         self.call('onCreate',None)
     def call(self,name,*a):return self.m.call(APP+'Home;',name,[self.home,*a])
     def url(self,u):
@@ -305,6 +305,8 @@ class Phone:
             assert a[1].f['cat']==['android.intent.category.HOME'] and a[2]==0x10000
             return Obj('Landroid/content/pm/ResolveInfo;',activityInfo=Obj('AI',packageName=o['homeapp'])) if o.get('homeapp') else None
         if n=='canDrawOverlays':return int(o.get('overlay',0))
+        if n=='setProperty':self.props[a[0]]=a[1];return
+        if n=='getProperty':return self.props.get(a[0])
         if c=='Bundle':return list(o['extras']) if n=='keySet' else o['extras'][a[1]]
         if n=='<init>' and c=='MediaController':s.f.update(pkg='bt',state=None,song=());s.f.update(o['btsession']);return
         if n=='<init>':
@@ -577,7 +579,8 @@ def scenarios(d):
 
     # Opens by itself after a start, unless switched off.
     start=lambda q:q.m.call(APP+'Start;','onReceive',[Obj(APP+'Start;'),q.home,Obj('Landroid/content/Intent;')])
-    q=Phone(d);start(q);assert q.started==['pk.eagle.gps.Home'];q.url('eagle://auto/off');start(q);assert len(q.started)==1;q.url('eagle://auto/on');start(q);assert len(q.started)==2
+    # The message can come late. It must not close the map that the driver has opened by then.
+    q=Phone(d);start(q);assert q.started==[];q.props.clear();start(q);assert q.started==['pk.eagle.gps.Home'];q.url('eagle://auto/off');start(q);assert len(q.started)==1;q.url('eagle://auto/on');start(q);assert len(q.started)==2
     q.o['missing']=('pk.eagle.gps.Home',);start(q)
     assert text(q.url('eagle://ready'))=='0\ntrue\nfalse\n\nfalse\n30\non'
     q=Phone(d,granted=False,gps=False,allowed=1,homeapp='pk.eagle.gps',overlay=1);q.url('eagle://auto/off');assert text(q.url('eagle://ready'))=='-1\nfalse\ntrue\npk.eagle.gps\ntrue\n30\noff'

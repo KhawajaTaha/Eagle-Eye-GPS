@@ -293,6 +293,7 @@ async function setup(b){
  await p.click('#setup [data-choose=music]');assert.deepEqual(await sent(),['assign-music']);await p.click('#closeSetup');
  await p.evaluate(()=>{let q=0;window.sent=[];signal('GPS off')});await p.waitForTimeout(8300);assert.equal((await p.took()).includes('track'),true,'tries GPS again without a tap');
  await p.evaluate(()=>fix(0));await p.took();await p.reload();await p.evaluate(()=>boot(9));await p.click('#hello');await told('0\ntrue\nfalse\nx\nfalse\n27\non');assert.equal(await p.seen('setup'),false,'only once');
+ await p.evaluate(()=>{signal('GPS denied');fix(0)});assert.equal(await p.text('status'),'GPS','the old warning goes away');
  // The ring: once round when the welcome ends, then the real speed.
  await p.waitForTimeout(900);const ring=()=>p.locator('#arc').evaluate(e=>Math.round(200-parseFloat(e.style.strokeDashoffset)/414.7*200));assert.equal(await ring(),0);
  await p.evaluate(()=>fix(72));assert.equal(await ring(),72);assert.equal(await p.locator('#rush').getAttribute('class'),'on fast');await p.evaluate(()=>fix(230));assert.equal(await ring(),200);await p.evaluate(()=>signal('GPS lost'));assert.equal(await ring(),0);assert.equal(await p.locator('#rush').getAttribute('class'),'');

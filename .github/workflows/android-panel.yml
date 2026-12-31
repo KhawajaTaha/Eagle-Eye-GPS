@@ -126,6 +126,7 @@ jobs:
           adb exec-out screencap -p > results/ask.png
           # If that fails, note it, allow it by hand and go on, so one run shows every fault.
           ASKED=yes
+          adb logcat -d | grep -E 'GrantPermission|ActivityTaskManager: START|Can request only|BOOT_COMPLETED' | grep -E 'eagle|permission' | tail -14 | cut -c1-330 > results/ask.txt || true
           tap 'While using the app' || {
             ASKED=no
             adb shell dumpsys window | grep mCurrentFocus | tee -a results/words.txt
@@ -240,19 +241,44 @@ jobs:
           # The stereo is switched off and on. Nobody touches it: the dashboard and GPS must come
           # up alone. Android 10 and newer want this permission for it.
           adb shell appops set "$APP" SYSTEM_ALERT_WINDOW allow
-          adb reboot
-          sleep 5
-          adb wait-for-device
-          until [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; do sleep 2; done
-          adb shell input keyevent 82
-          sleep 25
-          check restarted
+          # Android saves such changes some seconds later, and this reboot is a hard one.
+          restart() {
+            sleep 15
+            adb shell appops write-settings || true
+            adb shell sync
+            adb reboot
+            sleep 5
+            adb wait-for-device
+            until [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; do sleep 2; done
+            adb shell input keyevent 82
+            # The message that wakes the app can come late.
+            for try in $(seq 45); do
+              if adb shell dumpsys window | grep mCurrentFocus | grep -qF "$APP/"; then break; fi
+              sleep 2
+            done
+            sleep 14
+          }
+          BACK=yes
+          restart
+          check restarted || BACK=no
+          adb shell am start -W -n "$APP/.Home"
+          sleep 6
           (i=0; while true; do i=$((i+1)); adb emu geo fix 74.36$((i%10)) 31.520 217 8 30 >/dev/null; sleep 1; done) &
           FEED=$!
           sleep 8
           words restarted
           kill "$FEED"
           if adb logcat -d -b crash | grep -F "$APP"; then exit 1; fi
+          # The same again as the home app, which is what the Set up page recommends. The other
+          # permission is taken away first, so that this has to work without it.
+          adb shell appops set "$APP" SYSTEM_ALERT_WINDOW deny
+          adb shell cmd package set-home-activity "$APP/.Home"
+          HOMEAPP=yes
+          restart
+          check homeapp || HOMEAPP=no
+          words homeapp
+          [ "$BACK" = yes ] || { echo 'The dashboard did not open by itself after a restart'; exit 1; }
+          [ "$HOMEAPP" = yes ] || { echo 'The dashboard did not open as the home app'; exit 1; }
           has() { grep "^$1:" results/words.txt | grep -qE "$2" || { echo "$3"; exit 1; }; }
           [ "$ASKED" = yes ] || { echo 'The first start did not ask for the location'; exit 1; }
           has setup 'GPS.*Song names.*Home screen.*Open after a restart' 'The first start did not show what is missing'
@@ -281,7 +307,12 @@ jobs:
           timeout 10 adb logcat -d | grep -E 'chromium|pk.eagle.gps|E AndroidRuntime|WebViewFactory' | tail -120 > results/runtime.txt || true
           tail -12 results/emulator.txt || true
           # Readable from the run page without downloading anything.
-          echo "::notice title=Words on screen::$(sed 's/%/%25/g' results/words.txt 2>/dev/null | sed ':a;N;$!ba;s/\n/%0A/g')"
+          note() { sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g'; }
+          # One note holds about 4000 characters, and every screen repeats the same first words.
+          short() { sed -E 's/Volume down\|Previous track\|//;s/Next track\|Volume up\|Maps\|Places\|CarPlay\|Music\|Radio\|Apps\|Settings/~/;s/S\|SW\|W\|NW\|N\|NE\|E\|SE\|//' results/words.txt 2>/dev/null | cut -c1-420; }
+          echo "::notice title=Words on screen::$(short | head -9 | note)"
+          echo "::notice title=Words on screen, later::$(short | tail -n +10 | note)"
+          echo "::notice title=Asking for the location::$(note < results/ask.txt 2>/dev/null || true)"
           echo "::notice title=Windows::$(tail -8 results/focus.txt 2>/dev/null | cut -c1-160 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')"
           echo "::notice title=App log::$(tail -15 results/runtime.txt 2>/dev/null | cut -c1-300 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')"
           echo "::notice title=Location from Android::$(sed ':a;N;$!ba;s/\n/%0A/g' results/location.txt 2>/dev/null)"

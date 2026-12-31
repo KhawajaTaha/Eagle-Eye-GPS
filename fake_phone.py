@@ -72,7 +72,11 @@ b.string(1,'phone')
 b.num(2,0)
 b.call('d',[0,1,2],Root,'<init>','V',String,Bundle)
 b.op(0x0011)
-d.code(Phone,'onLoadChildren','V',String,Result).ret()
+b=d.code(Phone,'onLoadChildren','V',String,Result) # without an answer Android stops the app
+b.new(0,'Ljava/util/ArrayList;')
+b.call('d',[0],'Ljava/util/ArrayList;','<init>','V')
+b.call('v',[15,0],Result,'sendResult','V','Ljava/lang/Object;')
+b.ret()
 
 for method,state in (('onPlay',3),('onPause',2),('onSkipToNext',0),('onSkipToPrevious',0)):
     b=d.code(Keys,method,'V')
