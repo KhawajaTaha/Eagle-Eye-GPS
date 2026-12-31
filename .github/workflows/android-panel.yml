@@ -92,17 +92,40 @@ jobs:
             echo "$1: $(grep -oE '(text|content-desc)="[^"]+"' "results/$1.xml" 2>/dev/null | cut -d'"' -f2 | awk '!s[$0]++' | paste -sd'|' | cut -c1-1500)" | tee -a results/words.txt
             adb shell rm -f /sdcard/ui.xml
           }
+          # Presses the button with this text, wherever it is.
+          tap() {
+            for try in 1 2 3 4; do
+              rm -f results/tap.xml
+              adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+              adb pull /sdcard/ui.xml results/tap.xml >/dev/null 2>&1 || true
+              AT=$(python3 -c "
+          import re,sys
+          t=open('results/tap.xml',encoding='utf-8').read()
+          m=re.search(r'<node[^>]* text=\"'+re.escape(sys.argv[1])+r'\"[^>]* bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]',t)
+          a=list(map(int,m.groups())) if m else None
+          print((a[0]+a[2])//2,(a[1]+a[3])//2) if a else None" "$1" 2>/dev/null | grep -v None || true)
+              if [ -n "$AT" ]; then adb shell input tap $AT; sleep 2; return 0; fi
+              sleep 1
+            done
+            echo "No button called $1"; return 1
+          }
           sleep 4
           check welcome
           sleep 14
           # The welcome is spoken by the app itself. It gives the sound back only after the last clip.
           adb shell dumpsys audio | grep -iE 'AudioFocus\(\) from|pk.eagle.gps' | tail -8 | cut -c1-220 | tee results/voice.txt
+          # The first start asks for the location by itself, then shows what else is missing.
+          adb exec-out screencap -p > results/ask.png
+          tap 'While using the app'
+          check setup
+          words setup
+          tap Done
           check start
           words start
           adb shell screenrecord --time-limit 23 --bit-rate 2500000 /sdcard/panel.mp4 &
           RECORD=$!
           sleep 2
-          for step in '870 350 drive' '935 45 closed' '600 532 places' '935 45 back' '66 532 player' '935 45 main' '873 532 apps'; do
+          for step in '870 350 drive' '935 45 closed' '581 525 places' '935 45 back' '659 525 carplay' '935 45 front' '66 532 player' '935 45 main' '893 525 apps'; do
             read -r x y name <<< "$step"
             adb shell input tap "$x" "$y"
             sleep 1.5
@@ -133,18 +156,24 @@ jobs:
           words playing
           adb shell input tap 286 555
           sleep 2
+          words paused
           check phone
           echo "buttons: $(adb logcat -d -s FakePhone:I | grep -o 'on[A-Z][A-Za-z]*' | paste -sd' ')" | tee -a results/words.txt
+          # A TS7 announces the song this way, and only this way.
+          adb shell am broadcast -a com.android.getelementattrrsp --es titleName Dil_Se --es artistName Rahman
+          sleep 3
+          words topway
           # Type a name, restart the app, and expect the welcome to use it.
-          adb shell input tap 964 532
+          adb shell input tap 970 525
           sleep 1
-          adb shell input tap 940 536
+          tap Open
+          tap Open
           sleep 2
           check stereo
           words stereo
           adb shell input tap 935 45
           sleep 1
-          adb shell input tap 964 532
+          adb shell input tap 970 525
           sleep 1
           words settings
           adb shell input tap 330 125
@@ -163,7 +192,7 @@ jobs:
           sleep 9
           words allowed
           # The name must still be in Settings after the app was killed.
-          adb shell input tap 964 532
+          adb shell input tap 970 525
           sleep 1
           check kept
           words kept
@@ -191,6 +220,29 @@ jobs:
           sleep 5
           check stale
           if adb logcat -d -b crash | grep -F "$APP"; then exit 1; fi
+          # The stereo is switched off and on. Nobody touches it: the dashboard and GPS must come
+          # up alone. Android 10 and newer want this permission for it.
+          adb shell appops set "$APP" SYSTEM_ALERT_WINDOW allow
+          adb reboot
+          sleep 5
+          adb wait-for-device
+          until [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; do sleep 2; done
+          adb shell input keyevent 82
+          sleep 25
+          check restarted
+          (i=0; while true; do i=$((i+1)); adb emu geo fix 74.36$((i%10)) 31.520 217 8 30 >/dev/null; sleep 1; done) &
+          FEED=$!
+          sleep 8
+          words restarted
+          kill "$FEED"
+          if adb logcat -d -b crash | grep -F "$APP"; then exit 1; fi
+          has() { grep "^$1:" results/words.txt | grep -qE "$2" || { echo "$3"; exit 1; }; }
+          has setup 'GPS.*Song names.*Home screen.*Open after a restart' 'The first start did not show what is missing'
+          has playing '\|Pause\|' 'The sign did not change to pause'
+          has paused '\|Play\|' 'The sign did not change to play'
+          has topway 'Dil_Se ?Rahman' 'The song of a Topway panel is missing'
+          has stereo 'titleName' 'The check page does not show the song signal'
+          has restarted '\|5[56]\|' 'GPS did not start by itself after the restart'
           grep '^kept:' results/words.txt | grep -q Taha || { echo 'The name was not kept'; exit 1; }
           # The welcome lasts eleven seconds, so a slow screen read can miss it.
           if grep '^named:.*Welcome aboard' results/words.txt | grep -qv Taha; then echo 'The welcome did not use the name'; exit 1; fi

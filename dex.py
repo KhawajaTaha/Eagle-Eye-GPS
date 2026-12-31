@@ -126,6 +126,7 @@ class Body:
     def string(self,r,s):self.op(0x1a|r<<8,('si',self.d.string(s)))
     def new(self,r,t):self.op(0x22|r<<8,('ti',self.d.typ(t)))
     def cast(self,r,t):self.op(0x1f|r<<8,('ti',self.d.typ(t)))
+    def isa(self,r,obj,t):self.op(0x20|r<<8|obj<<12,('ti',self.d.typ(t)))
     def array(self,r,size,t):self.op(0x23|r<<8|size<<12,('ti',self.d.typ(t)))
     def get(self,r,obj,f):self.op(0x54|r<<8|obj<<12,('fi',f))
     def put(self,r,obj,f):self.op(0x5b|r<<8|obj<<12,('fi',f))

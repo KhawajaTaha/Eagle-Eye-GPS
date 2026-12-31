@@ -50,6 +50,8 @@ Player='Lpk/eagle/gps/Player;'
 Sat='Lpk/eagle/gps/Sat;'
 Receiver='Landroid/content/BroadcastReceiver;'
 Tag='Lpk/eagle/gps/Tag;'
+Start='Lpk/eagle/gps/Start;'
+Filter='Landroid/content/IntentFilter;'
 Browser='Landroid/media/browse/MediaBrowser;'
 Linking='Landroid/media/browse/MediaBrowser$ConnectionCallback;'
 Link='Lpk/eagle/gps/Link;'
@@ -69,6 +71,7 @@ SatEvents='Landroid/location/GnssStatus$Callback;'
 Sky='Landroid/location/GnssStatus;'
 d.cls(Home,Activity,[Listener,SpeechReady,Finished])
 d.cls(Tag,Receiver)
+d.cls(Start,Receiver)
 d.cls(Link,Linking)
 d.cls(Knob,Object)
 d.cls(Sat,SatEvents)
@@ -89,6 +92,8 @@ player=d.field(Home,Media,'player')
 clips=d.field(Home,'['+String,'clips')
 clipAt=d.field(Home,I,'clipAt')
 knob=d.field(Home,Knob,'knob')
+near=d.field(Home,I,'near') # the Bluetooth app said a phone is here
+vendor=d.field(Home,I,'vendor') # this stereo announces songs by broadcast
 tagHome=d.field(Tag,Home,'home')
 linkHome=d.field(Link,Home,'home')
 topway=d.field(Knob,Topway,'panel')
@@ -97,7 +102,7 @@ sdk=d.field('Landroid/os/Build$VERSION;',I,'SDK_INT')
 # Player is empty on purpose. Android only reveals the current song to apps that own a
 # notification listener the user has allowed. This one never looks at a notification.
 d.cls(Player,Listening)
-for c,sup in [(Home,Activity),(Client,WebClient),(Player,Listening),(Sat,SatEvents),(Tag,Receiver),(Link,Linking),(Knob,Object)]:
+for c,sup in [(Home,Activity),(Client,WebClient),(Player,Listening),(Sat,SatEvents),(Tag,Receiver),(Start,Receiver),(Link,Linking),(Knob,Object)]:
     b=d.code(c,'<init>',V)
     b.call('d',[15],sup,'<init>',V)
     b.ret()
@@ -132,14 +137,20 @@ b.call('v',[0,1],Web,'loadUrl',V,String)
 b.new(0,Knob)
 b.call('d',[0],Knob,'<init>',V)
 b.put(0,14,knob)
-# Some panels announce the phone's song with this broadcast instead of a media session.
+# Topway panels announce the phone's song with the first of these, and only when it changes.
+# Their media session stays empty. The others are Android's own Bluetooth messages.
 b.new(0,Tag)
 b.call('d',[0],Tag,'<init>',V)
 b.put(14,0,tagHome)
-b.new(1,'Landroid/content/IntentFilter;')
-b.string(2,'com.android.getelementattrrsp')
-b.call('d',[1,2],'Landroid/content/IntentFilter;','<init>',V,String)
-b.call('v',[14,0,1],Context,'registerReceiver',Intent,Receiver,'Landroid/content/IntentFilter;')
+b.new(1,Filter)
+b.call('d',[1],Filter,'<init>',V)
+for action in ('com.android.getelementattrrsp','android.bluetooth.avrcp-controller.profile.action.TRACK_EVENT',
+        'android.bluetooth.a2dp-sink.profile.action.PLAYING_STATE_CHANGED','android.bluetooth.a2dp-sink.profile.action.CONNECTION_STATE_CHANGED',
+        'android.bluetooth.avrcp-controller.profile.action.CONNECTION_STATE_CHANGED','android.bluetooth.device.action.ACL_CONNECTED',
+        'android.bluetooth.device.action.ACL_DISCONNECTED'):
+    b.string(2,action)
+    b.call('v',[1,2],Filter,'addAction',V,String)
+b.call('v',[14,0,1],Context,'registerReceiver',Intent,Receiver,Filter)
 b.ret()
 
 b=d.code(Home,'script',V,String)
@@ -161,8 +172,13 @@ b.get(0,15,gps)
 b.zero(0,'missing')
 b.string(1,'gps')
 b.call('v',[0,1],Manager,'isProviderEnabled',Z,String,out=6)
-b.zero(6,'missing')
+b.zero(6,'off')
 signal(b,15,'Searching')
+b.jump('listen')
+# Listening to a switched-off GPS is allowed: it starts by itself when it comes on.
+b.label('off')
+signal(b,15,'GPS off')
+b.label('listen')
 b.wide(2,750)
 b.num(4,0)
 b.op(0xf507) # move-object v5, v15
@@ -762,6 +778,9 @@ for method in ('onConnectionSuspended','onConnectionFailed'):
 # Is a phone connected for music? Unknown counts as yes: a press should reach the phone.
 b=d.code(Home,'phone',Z)
 b.label('begin')
+b.num(1,1)
+b.geti(0,15,near)
+b.nz(0,'end')
 b.call('s',[],Adapter,'getDefaultAdapter',Adapter,out=0)
 b.num(1,0)
 b.zero(0,'end')
@@ -854,8 +873,11 @@ b.label('give')
 b.op(0x0311)
 b.catch('begin','error','error')
 
-# Some Bluetooth players always say "paused", so sound coming out counts as playing too.
+# Some Bluetooth players always say "paused", so sound coming out counts as playing too. On
+# panels that announce songs by broadcast the player's word means nothing: only sound counts.
 b=d.code(Home,'busy',Z,Control)
+b.geti(1,14,vendor)
+b.nz(1,'listen')
 b.zero(15,'listen')
 b.call('v',[14,15],Home,'rolling',Z,Control,out=0)
 b.nz(0,'end')
@@ -891,7 +913,7 @@ b.label('empty')
 b.string(0,'')
 b.op(0x0011)
 
-# Title, artist, length, position, and how long ago that position was true. One per line.
+# Title, artist, length, position, how long ago that position was true, and whose player it is.
 b=d.code(Home,'song',V)
 b.string(8,'') # text
 b.label('begin')
@@ -930,6 +952,8 @@ b.label('still')
 append('0\n0')
 b.label('lines')
 append('\n')
+b.call('v',[3],Control,'getPackageName',String,out=2)
+appendreg(2)
 b.call('v',[0],Builder,'toString',String,out=8)
 b.jump('end')
 b.label('nobody')
@@ -954,18 +978,50 @@ b.string(9,'none')
 b.jump('end')
 b.catch('begin','nobody','error')
 
-# The keys in that broadcast are not documented, so the page sorts them out.
+# News from the Bluetooth app. First note who is there, then hand every detail to the page:
+# the keys of the Topway broadcast are not documented, so the page sorts them out.
 b=d.code(Tag,'onReceive',V,Context,Intent)
 b.label('begin')
-b.call('v',[15],Intent,'getExtras',Bundle,out=2)
-b.zero(2,'done')
+b.get(8,13,tagHome)
+b.call('v',[15],Intent,'getAction',String,out=9)
+def named(word,dest):
+    b.string(1,word)
+    b.call('v',[9,1],String,'contains',Z,Text,out=10)
+    b.nz(10,dest)
+named('DISCONNECTED','gone')
+named('ACL_CONNECTED','linking') # any device: ask the phone player again
+named('PLAYING_STATE','near')
+named('CONNECTION_STATE','state')
+b.num(10,1)
+b.puti(10,8,vendor)
+b.label('near')
+b.num(10,1)
+b.puti(10,8,near)
+b.label('linking')
+b.call('v',[8],Home,'link',V)
+b.jump('tell')
+b.label('state')
+b.string(1,'android.bluetooth.profile.extra.STATE')
+b.num(10,0)
+b.call('v',[15,1,10],Intent,'getIntExtra',I,String,I,out=10)
+b.num(11,2) # connected
+b.branch(0xba32,'near') # if-eq v10, v11
+b.nz(10,'linking')
+b.label('gone')
+b.num(10,0)
+b.puti(10,8,near)
+b.label('tell')
 b.new(0,Builder)
 b.call('d',[0],Builder,'<init>',V)
+append('action\t')
+appendreg(9)
+append('\n')
+b.call('v',[15],Intent,'getExtras',Bundle,out=2)
+b.zero(2,'show')
 b.call('v',[2],Bundle,'keySet',Set,out=3)
 b.call('i',[3],Set,'toArray','['+Object,out=3)
 b.op(0x3421) # array-length v4, v3
 b.num(5,0)
-b.get(8,13,tagHome)
 b.label('loop')
 b.branch(0x4535,'show') # if-ge v5, v4
 b.op(0x0646,0x0503) # aget-object v6, v3, v5
@@ -974,9 +1030,21 @@ b.call('s',[6],String,'valueOf',String,Object,out=6)
 appendreg(6)
 append('\t')
 b.call('v',[2,6],Bundle,'get',Object,String,out=7)
+b.isa(10,7,Meta)
+b.nz(10,'song')
 b.call('s',[7],String,'valueOf',String,Object,out=7)
 b.call('v',[8,7],Home,'tidy',String,Text,out=7)
 appendreg(7)
+append('\n')
+b.jump('loop')
+b.label('song')
+b.cast(7,Meta)
+b.call('v',[7],Meta,'getDescription',About,out=7)
+for part,name in (('getTitle','\ntitle\t'),('getSubtitle','\nartist\t')):
+    append(name)
+    b.call('v',[7],About,part,Text,out=10)
+    b.call('v',[8,10],Home,'tidy',String,Text,out=10)
+    appendreg(10)
 append('\n')
 b.jump('loop')
 b.label('show')
@@ -1104,12 +1172,30 @@ b.call('v',[0,1],Intent,'addFlags',Intent,I)
 b.call('v',[14,0],Context,'startActivity',V,Intent)
 b.ret()
 
-# 85 play or pause, 87 next, 88 previous. The player itself is asked first. Media keys are
-# the last resort: many stereos never pass them on to the phone.
+# A Topway panel only plays the phone's sound after its own Bluetooth app was opened, or after
+# this message. Other stereos ignore it.
+b=d.code(Home,'sound',V)
+b.new(0,Intent)
+b.string(1,'com.tw.bt.playa2dpsinkcmd')
+b.call('d',[0,1],Intent,'<init>',V,String)
+b.string(1,'playCmd')
+b.num(2,1)
+b.call('v',[0,1,2],Intent,'putExtra',Intent,String,I)
+b.call('v',[15,0],Context,'sendBroadcast',V,Intent)
+b.ret()
+
+# 85 play or pause, 126 play, 127 pause, 87 next, 88 previous. The page says play or pause,
+# because it knows what the driver sees. The player itself is asked first. Media keys are the
+# last resort: many stereos never pass them on to the phone.
 b=d.code(Home,'media',V,I)
 b.label('begin')
 b.call('v',[14],Home,'session',Control,out=3)
+b.nz(3,'have')
+b.geti(0,14,vendor)
+b.zero(0,'keys')
+b.get(3,14,control)
 b.zero(3,'keys')
+b.label('have')
 b.call('v',[3],Control,'getTransportControls',Keys,out=4)
 b.num(5,87)
 b.branch(0x5f33,'before') # if-ne v15, v5
@@ -1121,12 +1207,18 @@ b.branch(0x5f33,'toggle')
 b.call('v',[4],Keys,'skipToPrevious',V)
 b.ret()
 b.label('toggle')
+b.num(5,126)
+b.branch(0x5f32,'go') # if-eq v15, v5
+b.num(5,127)
+b.branch(0x5f32,'stop')
 b.call('v',[14,3],Home,'busy',Z,Control,out=5)
 b.zero(5,'go')
+b.label('stop')
 b.call('v',[4],Keys,'pause',V)
 b.ret()
 b.label('go')
 b.call('v',[4],Keys,'play',V)
+b.call('v',[14],Home,'sound',V)
 b.label('end')
 b.ret()
 b.label('error')
@@ -1191,6 +1283,133 @@ b.call('v',[0,1,15,2],Audio,'adjustStreamVolume',V,I,I,I)
 b.label('end')
 b.ret()
 
+# Makes this the screen the stereo starts with. Not every panel has that settings page. Then
+# Android's own question appears: which app, and "Always".
+b=d.code(Home,'choose',V)
+b.label('begin')
+b.string(0,'android.settings.HOME_SETTINGS')
+b.call('v',[15,0],Home,'page',V,String)
+b.label('end')
+b.ret()
+b.label('error')
+b.op(13)
+b.new(0,Intent)
+b.string(1,'android.intent.action.MAIN')
+b.call('d',[0,1],Intent,'<init>',V,String)
+b.string(1,'android.intent.category.HOME')
+b.call('v',[0,1],Intent,'addCategory',Intent,String)
+b.op(0x0115,0x1000) # NEW_TASK
+b.call('v',[0,1],Intent,'addFlags',Intent,I)
+b.call('v',[15,0],Context,'startActivity',V,Intent)
+b.ret()
+b.catch('begin','end','error')
+
+b=d.code(Home,'homeName',String)
+b.string(3,'')
+b.label('begin')
+b.call('v',[15],Context,'getPackageManager',PM,out=0)
+b.new(1,Intent)
+b.string(2,'android.intent.action.MAIN')
+b.call('d',[1,2],Intent,'<init>',V,String)
+b.string(2,'android.intent.category.HOME')
+b.call('v',[1,2],Intent,'addCategory',Intent,String)
+b.op(0x0215,0x0001) # MATCH_DEFAULT_ONLY
+b.call('v',[0,1,2],PM,'resolveActivity',Resolve,Intent,I,out=0)
+b.zero(0,'end')
+b.get(0,0,d.field(Resolve,Info,'activityInfo'))
+b.get(3,0,d.field(Package,String,'packageName'))
+b.label('end')
+b.op(0x0311)
+b.label('error')
+b.op(13)
+b.string(3,'')
+b.jump('end')
+b.catch('begin','end','error')
+
+b=d.code(Home,'gpsOn',Z)
+b.label('begin')
+b.get(0,15,gps)
+b.string(1,'gps')
+b.call('v',[0,1],Manager,'isProviderEnabled',Z,String,out=0)
+b.label('end')
+b.op(0x000f)
+b.label('error')
+b.op(13)
+b.num(0,0)
+b.jump('end')
+b.catch('begin','end','error')
+
+# What still has to be allowed. One answer per line: location, GPS switched on, song access,
+# home app, may open over others, Android level, opens by itself.
+b=d.code(Home,'ready',V)
+b.new(0,Builder)
+b.call('d',[0],Builder,'<init>',V)
+b.string(2,fine)
+b.call('v',[15,2],Context,'checkSelfPermission',I,String,out=2)
+b.call('v',[0,2],Builder,'append',Builder,I)
+append('\n')
+for method in ('gpsOn','allowed'):
+    b.call('v',[15],Home,method,Z,out=2)
+    b.call('v',[0,2],Builder,'append',Builder,Z)
+    append('\n')
+b.call('v',[15],Home,'homeName',String,out=2)
+appendreg(2)
+append('\n')
+b.call('s',[15],'Landroid/provider/Settings;','canDrawOverlays',Z,Context,out=2)
+b.call('v',[0,2],Builder,'append',Builder,Z)
+append('\n')
+b.op(0x0260,('fi',sdk))
+b.call('v',[0,2],Builder,'append',Builder,I)
+append('\n')
+b.call('v',[15],Home,'prefs',Prefs,out=2)
+b.string(3,'auto')
+b.string(4,'on')
+b.call('i',[2,3,4],Prefs,'getString',String,String,String,out=2)
+appendreg(2)
+b.call('v',[0],Builder,'toString',String,out=1)
+b.string(2,'ready')
+b.string(3,'')
+b.call('v',[15,2,3,1],Home,'send',V,String,String,String)
+b.ret()
+
+b=d.code(Home,'auto',V,String)
+b.call('v',[14],Home,'prefs',Prefs,out=0)
+b.call('i',[0],Prefs,'edit',Editor,out=0)
+b.string(1,'auto')
+b.call('i',[0,1,15],Editor,'putString',Editor,String,String,out=0)
+b.call('i',[0],Editor,'commit',Z)
+b.ret()
+
+# The stereo has started: open the dashboard. Android 10 and newer only allow this for the
+# home app, or with "display over other apps".
+b=d.code(Start,'onReceive',V,Context,Intent)
+b.label('begin')
+b.string(0,'eagle')
+b.num(1,0)
+b.call('v',[14,0,1],Context,'getSharedPreferences',Prefs,String,I,out=0)
+b.string(1,'auto')
+b.string(2,'on')
+b.call('i',[0,1,2],Prefs,'getString',String,String,String,out=0)
+b.string(1,'off')
+b.call('v',[1,0],String,'equals',Z,Object,out=0)
+b.nz(0,'end')
+b.new(0,Intent)
+b.string(1,'android.intent.action.MAIN')
+b.call('d',[0,1],Intent,'<init>',V,String)
+b.new(1,Component)
+b.string(2,'pk.eagle.gps.Home')
+b.call('d',[1,14,2],Component,'<init>',V,Context,String)
+b.call('v',[0,1],Intent,'setComponent',Intent,Component)
+b.op(0x0115,0x1000) # NEW_TASK
+b.call('v',[0,1],Intent,'addFlags',Intent,I)
+b.call('v',[14,0],Context,'startActivity',V,Intent)
+b.label('end')
+b.ret()
+b.label('error')
+b.op(13)
+b.ret()
+b.catch('begin','end','error')
+
 # A home screen has nowhere to go back to. Back only closes an open panel.
 b=d.code(Home,'onBackPressed',V)
 b.string(0,'window.back && back()')
@@ -1201,10 +1420,12 @@ b.ret()
 b=d.code(Client,'shouldOverrideUrlLoading',Z,Web,String)
 b.get(0,13,owner)
 b.label('begin')
-slots=('maps','music','radio')
+slots=('maps','music','radio','carplay')
 # 'gps' may ask for permission or open settings. 'track' only starts what is already allowed.
 routes={'gps':('permission',None),'track':('track',None),'apps':('drawer',''),
-    'play':('media',85),'next':('media',87),'prev':('media',88),'volup':('volume',1),'voldown':('volume',-1),
+    'play':('media',126),'pause':('media',127),'toggle':('media',85),'sound':('sound',None),'ready':('ready',None),'home':('choose',None),
+    'overlay':('page','android.settings.action.MANAGE_OVERLAY_PERMISSION'),
+    'next':('media',87),'prev':('media',88),'volup':('volume',1),'voldown':('volume',-1),
     'boot':('boot',None),'song':('song',None),'art':('art',None),'link':('link',None),'check':('check',None),
     'settings':('page','android.settings.SETTINGS'),'access':('page','android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS')}
 for name in slots:
@@ -1233,7 +1454,7 @@ for action,method in (('launch/','launch'),('icon/','icon')):
     b.call('v',[0,1],Home,method,V,I)
     b.jump('done')
     b.label('next'+action)
-for action in ('say','keep','geo','nav','clip'):
+for action in ('say','keep','geo','nav','clip','auto'):
     b.string(1,'eagle://'+action+'/')
     b.call('v',[15,1],String,'startsWith',Z,String,out=2)
     b.zero(2,'not'+action)

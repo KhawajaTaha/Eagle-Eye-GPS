@@ -12,9 +12,9 @@ from dex import u,h,pad
 from dashboard import d
 
 def home(start,end,leaf):
-    start('manifest',package='pk.eagle.gps',versionCode=2,versionName='1.1')
+    start('manifest',package='pk.eagle.gps',versionCode=3,versionName='1.2')
     leaf('uses-sdk',minSdkVersion=23,targetSdkVersion=28)
-    for perm in ('ACCESS_COARSE_LOCATION','ACCESS_FINE_LOCATION','BLUETOOTH'):
+    for perm in ('ACCESS_COARSE_LOCATION','ACCESS_FINE_LOCATION','BLUETOOTH','RECEIVE_BOOT_COMPLETED','SYSTEM_ALERT_WINDOW'):
         leaf('uses-permission',name='android.permission.'+perm)
     start('application',label='Eagle Eye GPS',theme=(1,0x01030007),hardwareAccelerated=True)
     start('activity',name='pk.eagle.gps.Home',exported=True,launchMode=2,screenOrientation=0,configChanges=0x1ff0,windowSoftInputMode=0x20)
@@ -32,6 +32,13 @@ def home(start,end,leaf):
     leaf('action',name='android.service.notification.NotificationListenerService')
     end('intent-filter')
     end('service')
+    # Opens the dashboard after the stereo has started. The last two are for fast starts.
+    start('receiver',name='pk.eagle.gps.Start',exported=False)
+    start('intent-filter')
+    for action in ('android.intent.action.BOOT_COMPLETED','android.intent.action.QUICKBOOT_POWERON','com.htc.intent.action.QUICKBOOT_POWERON'):
+        leaf('action',name=action)
+    end('intent-filter')
+    end('receiver')
     end('application')
     end('manifest')
 

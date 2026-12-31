@@ -130,6 +130,7 @@ def check(d,mi):
         elif op==0x16:put(a,'J')
         elif op==0x1a:put(a,'Ljava/lang/String;')
         elif op==0x1f:assert R[a]=='0' or isref(R[a]);put(a,d.T[w[pc+1]])
+        elif op==0x20:assert R[B]=='0' or isref(R[B]);put(A,'I')
         elif op==0x21:assert R[B][0]=='[';put(A,'I')
         elif op==0x22:put(a,'new:'+d.T[w[pc+1]])
         elif op==0x23:need(B,'I');put(A,d.T[w[pc+1]])
@@ -215,6 +216,7 @@ class Machine:
                 elif op==0x15:R[h]=w[pc+1]<<16
                 elif op==0x1a:R[h]=self.d.S[w[pc+1]]
                 elif op==0x1f:pass
+                elif op==0x20:R[A]=int(isinstance(R[B],Obj) and R[B].cls==self.d.T[w[pc+1]])
                 elif op==0x21:R[A]=len(R[B])
                 elif op==0x22:R[h]=Obj(self.d.T[w[pc+1]])
                 elif op==0x23:R[A]=[None]*R[B]
@@ -262,7 +264,7 @@ class Phone:
         self.o.update(o)
         self.labels=[('Radio','com.vendor.radio','com.vendor.radio.Main'),("Bob's \"Music\"\nPlayer",'org.music','org.music.Go'),('نقشہ','pk.maps','pk.maps.M')]
         self.m=Machine(d,self.api);self.home=Obj(APP+'Home;');self.client=None
-        self.said=[];self.tts=0;self.sat=None;self.cmds=[];self.played=[];self.focus=0;self.knob=[];self.link=None;self.links=0;self.receiver=None
+        self.said=[];self.tts=0;self.sat=None;self.cmds=[];self.played=[];self.focus=0;self.knob=[];self.link=None;self.links=0;self.receiver=None;self.actions=[];self.sent=[]
         self.call('onCreate',None)
     def call(self,name,*a):return self.m.call(APP+'Home;',name,[self.home,*a])
     def url(self,u):
@@ -294,10 +296,20 @@ class Phone:
             if n=='<init>':assert a[2].f['n']=='com.android.bluetooth/svc.Player';self.link=a[3];self.links+=1
             return Obj('Token') if n=='getSessionToken' else None
         if c=='MediaController$TransportControls':self.cmds.append((s.f['of'].f['pkg'],n));return
+        if n=='getAction':return o['news']
+        if n=='getIntExtra':assert a[1]=='android.bluetooth.profile.extra.STATE';return o['level']
+        if n=='addAction':self.actions.append(a[1]);return
+        if n=='putExtra':s.f['extra']=tuple(a[1:]);return s
+        if n=='sendBroadcast':self.sent.append((a[1].f['action'],a[1].f['extra']));return
+        if n=='resolveActivity':
+            assert a[1].f['cat']==['android.intent.category.HOME'] and a[2]==0x10000
+            return Obj('Landroid/content/pm/ResolveInfo;',activityInfo=Obj('AI',packageName=o['homeapp'])) if o.get('homeapp') else None
+        if n=='canDrawOverlays':return int(o.get('overlay',0))
         if c=='Bundle':return list(o['extras']) if n=='keySet' else o['extras'][a[1]]
         if n=='<init>' and c=='MediaController':s.f.update(pkg='bt',state=None,song=());s.f.update(o['btsession']);return
         if n=='<init>':
             if c=='TextToSpeech':self.tts+=1;assert a[1] is self.home and a[2] is self.home;return
+            if c=='IntentFilter':return
             if c=='Intent':s.f.update(action=a[1]+(' '+a[2] if len(a)>2 else '') if len(a)>1 else None,cat=[],flags=0)
             if c=='StringBuilder':s.f['t']=''
             if c=='ComponentName':s.f['n']=a[1]+'/'+a[2] if isinstance(a[1],str) else a[2]
@@ -422,7 +434,7 @@ class Phone:
             i=a[1].f
             if i['action'] in o['missing']:raise Throw('ActivityNotFoundException')
             assert i['flags']&0x10000000 or 'LOCATION' in i['action']
-            self.started.append(i['action']);return
+            self.started.append(i['action']+''.join(' '+x.split('.')[-1] for x in i['cat'] if x.endswith('.HOME')));return
         if n=='getSharedPreferences':return Obj('Prefs')
         if n=='edit':return Obj('Editor',p={},r=[])
         if n=='putString':s.f['p'][a[1]]=a[2];return s
@@ -478,6 +490,9 @@ def scenarios(d):
     # Starting GPS at launch must never open a dialog or settings.
     p=Phone(d);p.tracking=False;p.url('eagle://track');assert p.tracking and 'Searching' in p.js[-1]
     for o in (dict(granted=False),dict(gps=False)):p=Phone(d,**o);p.url('eagle://track');assert not p.asked and not p.started
+    # Switched off: say so, but keep listening. It then starts without a tap.
+    p=Phone(d,gps=False);p.call('onResume');assert p.tracking and any('GPS off' in x for x in p.js) and not any('Searching' in x for x in p.js)
+    p.call('onProviderEnabled','gps');assert 'Searching' in p.js[-1]
     p=Phone(d,gps=False);p.url('eagle://gps');assert p.started==['android.settings.LOCATION_SOURCE_SETTINGS']
 
     fix=dict(hasSpeed=1,hasAccuracy=1,getSpeed=12.5,getAccuracy=4.0,getElapsedRealtimeNanos=10**12-2*10**8,hasSpeedAccuracy=1,getSpeedAccuracyMetersPerSecond=0.5,hasBearing=1,getBearing=271.5,hasAltitude=1,getAltitude=217.25,getLatitude=31.5204,getLongitude=-74.3587)
@@ -506,7 +521,7 @@ def scenarios(d):
 
     p=Phone(d,services=())
     for u in ('play','next','prev','volup','voldown'):p.url('eagle://'+u)
-    assert p.keys==[(0,85),(1,85),(0,87),(1,87),(0,88),(1,88)] and p.volume==[(3,1,1),(3,-1,1)]
+    assert p.keys==[(0,126),(1,126),(0,87),(1,87),(0,88),(1,88)] and p.volume==[(3,1,1),(3,-1,1)]
     p.o['dnd']=1;assert p.url('eagle://volup')=='window.failed && failed()'
 
     # The phone over Bluetooth. No permission is needed when the Bluetooth app offers its player.
@@ -520,16 +535,20 @@ def scenarios(d):
         assert not (q.cmds and q.keys),'one press, one command';return [x[1] for x in q.cmds] or q.keys
     q=linked(phone=1);assert press(q,'play','next','prev')==['play','skipToNext','skipToPrevious']
     q.url('eagle://link');assert q.links==1,'stays connected'
-    q=linked(phone=1,btsession=dict(BT,state=3));assert press(q,'play')==['pause'];assert "song('play'" in q.url('eagle://song')
+    assert q.sent==[('com.tw.bt.playa2dpsinkcmd',('playCmd',1))],'play also switches the sound on'
+    q.sent.clear();assert press(q,'pause')==['pause'] and not q.sent;q.url('eagle://sound');assert len(q.sent)==1
+    # The page knows best: a second press during the silence after a pause must play.
+    q=linked(phone=1,music=1);assert press(q,'play','pause')==['play','pause']
+    q=linked(phone=1,btsession=dict(BT,state=3));assert press(q,'toggle')==['pause'];assert "song('play'" in q.url('eagle://song')
     # Topway: the session is empty and always says paused. Sound decides.
     for state in (2,None):
-        q=linked(phone=1,music=1,btsession=dict(BT,state=state,song=()));assert press(q,'play','next')==['pause','skipToNext']
-        assert q.url('eagle://song')=="window.song && song('play','')";q.o['music']=0;assert press(q,'play')==['play']
+        q=linked(phone=1,music=1,btsession=dict(BT,state=state,song=()));assert press(q,'toggle','next')==['pause','skipToNext']
+        assert q.url('eagle://song')=="window.song && song('play','')";q.o['music']=0;assert press(q,'toggle')==['play']
     # Unknown connection state still reaches the phone. No phone and nothing to show: use the keys.
     assert press(linked(denied=1,btsession=dict(BT,song=())),'next')==['skipToNext']
     assert press(linked(phone=0,btsession=dict(BT,song=())),'next')==[(0,87),(1,87)]
     assert press(linked(phone=1,dead=1),'next')==[(0,87),(1,87)]
-    q=linked(phone=1);q.m.call(APP+'Link;','onConnectionSuspended',[q.link]);assert press(q,'play')==[(0,85),(1,85)]
+    q=linked(phone=1);q.m.call(APP+'Link;','onConnectionSuspended',[q.link]);assert press(q,'play')==[(0,126),(1,126)]
     q.url('eagle://link');assert q.links==2,'tries again after the phone app restarts'
     q=Phone(d,phone=1);q.call('onResume');q.m.call(APP+'Link;','onConnectionFailed',[q.link]);assert press(q,'next')==[(0,87),(1,87)];q.call('onDestroy')
     # With song access: whoever plays gets the buttons, otherwise the connected phone.
@@ -537,9 +556,34 @@ def scenarios(d):
     for sessions,phone,who in (([usb,bt],1,'com.android.bluetooth'),([usb,bt],0,'org.usb'),([dict(usb,state=3),bt],1,'org.usb'),([usb,dict(bt,state=3)],1,'com.android.bluetooth')):
         q=Phone(d,allowed=1,phone=phone,sessions=sessions);press(q,'next');assert q.cmds==[(who,'skipToNext')],(who,q.cmds)
     # The song announced by broadcast.
-    q=Phone(d,extras={'title':'Dil\nSe','x':7,'artist':None});q.m.call(APP+'Tag;','onReceive',[q.receiver,None,Obj('Landroid/content/Intent;')])
-    assert q.js[-1].startswith("window.tag && tag('") and text(q.js[-1])=='title\tDil Se\nx\t7\nartist\tnull\n'
-    q.js.clear();q.o['extras']=None;q.m.call(APP+'Tag;','onReceive',[q.receiver,None,Obj('Landroid/content/Intent;')]);assert not q.js
+    TW,TRACK,SINK,GONE='com.android.getelementattrrsp','android.bluetooth.avrcp-controller.profile.action.TRACK_EVENT','android.bluetooth.a2dp-sink.profile.action.','android.bluetooth.device.action.ACL_DISCONNECTED'
+    def news(q,action,extras=None,level=0):
+        assert action in q.actions,action;q.js.clear();q.o.update(news=action,extras=extras,level=level)
+        q.m.call(APP+'Tag;','onReceive',[q.receiver,None,Obj('Landroid/content/Intent;')]);assert q.js[-1].startswith("window.tag && tag('");return text(q.js[-1])
+    q=Phone(d);assert news(q,TW,{'title':'Dil\nSe','x':7,'artist':None})=='action\t'+TW+'\ntitle\tDil Se\nx\t7\nartist\tnull\n'
+    assert q.links==1,'news from the phone also looks for its player'
+    assert news(q,TRACK,{'k':Obj('Landroid/media/MediaMetadata;',song=('Title\nX','Y',0)),'p':'PlaybackState {state=3, position=5'})=='action\t'+TRACK+'\nk\t\ntitle\tTitle X\nartist\tY\np\tPlaybackState {state=3, position=5\n'
+    assert news(q,GONE)=='action\t'+GONE+'\n'
+    # Such a panel says "playing" or "paused" at random. Only sound counts, and its player gets
+    # the buttons although Android does not know that a phone is connected.
+    q=linked(phone=0,btsession=dict(BT,state=3,song=()));assert press(q,'next')==[(0,87),(1,87)];news(q,TW,{})
+    assert press(q,'next','toggle')==['skipToNext','play'];assert "song('pause'" in q.url('eagle://song');q.o['music']=1;assert "song('play'" in q.url('eagle://song')
+    news(q,GONE);assert press(q,'pause')==['pause']
+    # A stereo without that broadcast: connected and gone.
+    for level,want in ((2,['skipToNext']),(1,[(0,87),(1,87)]),(0,[(0,87),(1,87)])):
+        q=linked(phone=0,btsession=dict(BT,song=()));news(q,SINK+'CONNECTION_STATE_CHANGED',{},level);assert press(q,'next')==want,level
+    q=linked(phone=0,btsession=dict(BT,song=()));news(q,SINK+'PLAYING_STATE_CHANGED',{},10);assert press(q,'next')==['skipToNext'];news(q,GONE);assert press(q,'next')==[(0,87),(1,87)]
+    q=Phone(d,services=());news(q,'android.bluetooth.device.action.ACL_CONNECTED');assert q.links==0
+
+    # Opens by itself after a start, unless switched off.
+    start=lambda q:q.m.call(APP+'Start;','onReceive',[Obj(APP+'Start;'),q.home,Obj('Landroid/content/Intent;')])
+    q=Phone(d);start(q);assert q.started==['pk.eagle.gps.Home'];q.url('eagle://auto/off');start(q);assert len(q.started)==1;q.url('eagle://auto/on');start(q);assert len(q.started)==2
+    q.o['missing']=('pk.eagle.gps.Home',);start(q)
+    assert text(q.url('eagle://ready'))=='0\ntrue\nfalse\n\nfalse\n30\non'
+    q=Phone(d,granted=False,gps=False,allowed=1,homeapp='pk.eagle.gps',overlay=1);q.url('eagle://auto/off');assert text(q.url('eagle://ready'))=='-1\nfalse\ntrue\npk.eagle.gps\ntrue\n30\noff'
+    q.url('eagle://home');q.url('eagle://overlay');assert q.started==['android.settings.HOME_SETTINGS','android.settings.action.MANAGE_OVERLAY_PERMISSION']
+    q.o['missing']=q.started[:];q.url('eagle://home');assert q.started[-1]=='android.intent.action.MAIN HOME'
+    assert "appList('carplay'" in q.url('eagle://carplay');q.url('eagle://launch/0');q.url('eagle://carplay');assert q.started[-2:]==['com.vendor.radio/com.vendor.radio.Main']*2
 
     # Volume: the panel's own chip when it has one.
     q=Phone(d,topway=1);q.url('eagle://volup');q.url('eagle://voldown');assert q.knob==[(0x201,1,1),(0x201,1,2)] and not q.volume
@@ -575,9 +619,9 @@ def scenarios(d):
     # Song names: locked until allowed, then title, artist, times and cover.
     assert "song('locked',''" in Phone(d).url('eagle://song') and "song('lockedplay',''" in Phone(d,music=1).url('eagle://song')
     assert "song('none',''" in Phone(d,allowed=1).url('eagle://song') and "song('noneplay',''" in Phone(d,allowed=1,music=1).url('eagle://song')
-    js=Phone(d,allowed=1,song=('Dil\n"Se"',None,215000,3)).url('eagle://song');assert "song('play'" in js and text(js)=='Dil "Se"\n\n215000\n61000\n2000\n'
+    js=Phone(d,allowed=1,song=('Dil\n"Se"',None,215000,3)).url('eagle://song');assert "song('play'" in js and text(js)=='Dil "Se"\n\n215000\n61000\n2000\norg.music'
     js=Phone(d,allowed=1,song=('A','B',0,2)).url('eagle://song');assert "song('pause'" in js
-    js=Phone(d,allowed=1,song=('A','B',0,None)).url('eagle://song');assert "song('pause'" in js and text(js)=='A\nB\n0\n0\n0\n'
+    js=Phone(d,allowed=1,song=('A','B',0,None)).url('eagle://song');assert "song('pause'" in js and text(js)=='A\nB\n0\n0\n0\norg.music'
     for art in ('ALBUM_ART','ART'):
         js=Phone(d,allowed=1,song=('A','B',0,3),art=('android.media.metadata.'+art,)).url('eagle://art');assert js=="window.art && art('"+b64encode(b'\xff\xd8jpeg').decode()+"')"
     for o in (dict(),dict(allowed=1),dict(allowed=1,song=('A','B',0,3))):assert Phone(d,**o).url('eagle://art')=="window.art && art('')"
@@ -600,4 +644,4 @@ if __name__=='__main__':
         phone=Dex(ZipFile(fake).read('classes.dex'))
         for mi in phone.code:check(phone,mi)
         print('Type check passed for the test phone')
-    print('GPS, places, apps, icons, phone music, volume, voice, song names and error paths passed')
+    print('Start, GPS, places, apps, icons, phone music, volume, voice, song names and error paths passed')

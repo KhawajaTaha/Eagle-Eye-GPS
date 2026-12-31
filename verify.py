@@ -74,10 +74,11 @@ def check_manifest(b):
             if tag=='uses-permission':permissions.append(attrs['name'])
             if tag=='activity':assert attrs['name']=='pk.eagle.gps.Home' and attrs['launchMode']==2
             if tag=='service':assert (attrs['name'],attrs['permission'])==('pk.eagle.gps.Player','android.permission.BIND_NOTIFICATION_LISTENER_SERVICE')
+            if tag=='receiver':assert attrs['name']=='pk.eagle.gps.Start' and attrs['exported']==0
             if tag=='uses-sdk':assert attrs['minSdkVersion']==23
         if t==0x103:assert strings[uint(b,p+20)]==stack.pop()
         p+=length
-    assert not stack and set(permissions)=={'android.permission.ACCESS_FINE_LOCATION','android.permission.ACCESS_COARSE_LOCATION','android.permission.BLUETOOTH'}
+    assert not stack and set(permissions)=={'android.permission.ACCESS_FINE_LOCATION','android.permission.ACCESS_COARSE_LOCATION','android.permission.BLUETOOTH','android.permission.RECEIVE_BOOT_COMPLETED','android.permission.SYSTEM_ALERT_WINDOW'}
 
 def check_dex(b):
     assert b[:8]==b'dex\n035\0' and uint(b,32)==len(b)
@@ -112,7 +113,7 @@ def check_dex(b):
             if opcode in (7,10,11,12,13,14,15,0x11,0x21):width=1
             elif 0x6e<=opcode<=0x72 or opcode==0x74:width=3
             else:
-                assert opcode in (0x13,0x15,0x16,0x1a,0x1f,0x22,0x23,0x29,0x32,0x33,0x34,0x35,0x38,0x39,0x3a,0x3c,0x46,0x4d,0x51,0x52,0x54,0x59,0x5b,0x60,0x62,0x9c,0x9e,0xd8)
+                assert opcode in (0x13,0x15,0x16,0x1a,0x1f,0x20,0x22,0x23,0x29,0x32,0x33,0x34,0x35,0x38,0x39,0x3a,0x3c,0x46,0x4d,0x51,0x52,0x54,0x59,0x5b,0x60,0x62,0x9c,0x9e,0xd8)
                 width=2
             if opcode in (0x29,0x32,0x33,0x34,0x35,0x38,0x39,0x3a,0x3c):
                 targets.add(cursor+unpack_from('<h',b,p+2*cursor+2)[0])

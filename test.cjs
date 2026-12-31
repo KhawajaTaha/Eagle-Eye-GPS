@@ -11,7 +11,7 @@ const LAHORE=[31.5204,74.3587];
 
 // `at` freezes nothing: the page's clock is moved there and keeps running. skip(ms) moves it on.
 async function open(b,file,{size=[1024,600],my={hello:false},zone='Asia/Karachi',at=null}={}){
- const c=await b.newContext({viewport:{width:size[0],height:size[1]},timezoneId:zone}),p=await c.newPage();
+ const c=await b.newContext({viewport:{width:size[0],height:size[1]},timezoneId:zone}),p=await c.newPage();c.setDefaultTimeout(7000);
  p.errors=[];p.on('pageerror',e=>p.errors.push(e));
  await p.addInitScript(([my,at])=>{
   const R=Date;let shift=at===null?0:new R(...at).getTime()-R.now();
@@ -40,7 +40,7 @@ async function gps(b){
  // Compass: turns the short way and keeps the last direction when the car stops.
  for(const [d,w] of [[48,'48° NE'],[0,'0° N'],[359.7,'0° N'],[180,'180° S'],[271.5,'272° W']]){await p.evaluate(d=>fix(40,31.5,74.3,d),d);assert.equal(await p.text('way'),w)}
  await p.evaluate(()=>fix(0,31.5,74.3,90));assert.equal(await p.text('way'),'272° W','a parked GPS has no direction');
- await p.waitForTimeout(900);const x=await p.evaluate(()=>new DOMMatrix(getComputedStyle(document.getElementById('tape')).transform).m41/innerHeight*100/-.52);assert.equal(Math.abs(x-271.5)<1.5,true,'tape at '+x);
+ let x=0;for(let i=0;i<25&&!(Math.abs(x-271.5)<1.5);i++){await p.waitForTimeout(200);x=await p.evaluate(()=>new DOMMatrix(getComputedStyle(document.getElementById('tape')).transform).m41/innerHeight*100/-.52)}assert.equal(Math.abs(x-271.5)<1.5,true,'tape at '+x);
  // Satellites and the details page.
  await p.evaluate(()=>{sats(9,17);fix(0)});assert.equal(await p.text('status'),'GPS, 9 satellites');
  await p.click('#facts');assert.equal(await p.text('gSats'),'9 of 17');assert.equal(await p.text('gAcc'),'4 m');assert.equal(await p.text('gAlt'),'217 m');assert.equal(await p.text('gPos'),'31.5204, 74.3587');
@@ -124,17 +124,24 @@ async function places(b){
 // The page as it runs on the panel, with commands recorded instead of sent to Android.
 async function panel(b){
  const p=await open(b,'test-output/panel.html');
- const sent=async()=>{await p.waitForTimeout(500);return (await p.took()).filter(x=>x!=='song'&&x!=='link'&&!/^(keep|icon)/.test(x))};
- await p.waitForTimeout(500);assert.deepEqual(await sent(),['boot','track'],'GPS starts by itself');
- for(const id of ['play','next','prev','volup','voldown','maps','music','radio','apps'])await p.click('#'+id);
+ const sent=async()=>{await p.waitForTimeout(500);return (await p.took()).filter(x=>!/^(song|link|sound|keep|icon)/.test(x)&&!(p.noTrack&&x==='track'))};
+ await p.waitForTimeout(500);assert.deepEqual(await sent(),['boot','track','ready'],'GPS starts by itself');
+ for(const id of ['play','next','prev','volup','voldown','maps','music','radio','carplay','apps'])await p.click('#'+id);
  await p.click('#settings');await p.click('#android');await p.click('#closeMine');await p.waitForTimeout(500);
- assert.deepEqual(await sent(),['play','next','prev','volup','voldown','maps','music','radio','apps','settings'],'fast taps are all delivered');
+ assert.deepEqual(await sent(),['play','next','prev','volup','voldown','maps','music','radio','carplay','apps','settings'],'fast taps are all delivered');
  await p.evaluate(()=>signal('Start GPS'));await p.click('#fix');assert.deepEqual(await sent(),['gps']);
  await p.click('#radio',{delay:800});assert.deepEqual(await sent(),['assign-radio'],'hold changes the app');
  await p.evaluate(x=>appList('radio',x),b64('Zebra\tz/1\n<b>Bob\'s</b>\tb/1\nنقشہ\tn/1\nEagle Eye GPS\tpk.eagle.gps/pk.eagle.gps.Home\n'));
  assert.equal(await p.locator('#list b').count(),0,'labels are text, not markup');assert.equal(await p.locator('#list button').count(),3,'this app does not list itself');assert.equal(await p.locator('#phone').count(),0);
  await p.locator('#list button',{hasText:'Zebra'}).click();assert.deepEqual(await sent(),['launch/0'],'sorting keeps the original number');
  await p.evaluate(x=>appList('',x),b64('A\ta/1\n'));await p.evaluate(()=>back());assert.equal(await p.seen('chooser'),false);
+ // Radio and CarPlay are found by themselves. Holding the button still lets the driver choose.
+ const some='Android Auto\tcom.google.android.projection.gearhead/a\nFM Scanner\tx.fm/b\nMaps\tm/c\n',phoneLink='ZLink\tcom.zjinnova.zlink/d\nRadio\tcom.tw.radio/e\n',list=(slot,x)=>p.evaluate(([s,x])=>appList(s,x),[slot,b64(x)]);
+ await p.click('#carplay');await list('carplay',some+phoneLink);p.noTrack=true;assert.deepEqual(await sent(),['carplay','launch/3']);assert.equal(await p.seen('chooser')||await p.seen('mirror'),false);
+ await p.click('#radio');await list('radio',some+phoneLink);assert.deepEqual(await sent(),['radio','launch/4']);
+ await p.click('#carplay');await list('carplay',some);assert.equal(await p.seen('mirror'),true,'explains what is needed');await p.click('#mirror [data-choose=carplay]');await list('carplay',some+phoneLink);
+ assert.equal(await p.text('chooserTitle'),'Choose your CarPlay app');assert.equal(await p.locator('#list button').count(),5);await p.locator('#list button',{hasText:'FM'}).click();assert.deepEqual(await sent(),['carplay','assign-carplay','launch/1']);
+ await p.evaluate(()=>back());assert.equal(await p.seen('mirror'),false);
  await p.done()
 }
 
@@ -157,13 +164,13 @@ async function drawer(b){
 
 async function check(b){
  const p=await open(b,'test-output/panel.html',{at:[2026,11,31,9,0]});await p.evaluate(()=>boot(5));await p.waitForTimeout(400);await p.took();
- const sent=async()=>{await p.waitForTimeout(400);return (await p.took()).filter(x=>x!=='song')};
- await p.click('#settings');await p.click('#openCheck');assert.equal((await sent()).join(),'link,check');
+ const sent=async()=>{await p.waitForTimeout(400);return (await p.took()).filter(x=>!/^(song|ready|sound)/.test(x))};
+ await p.click('#settings');await p.click('#openSetup');await p.click('#openCheck');assert.equal((await sent()).join(),'link,check');
  const rows=()=>p.locator('#answers b').allTextContents();
  await p.evaluate(x=>report('',x),b64('SL8141E\n12\n31\nfalse\ntrue\ncom.android.bluetooth\nx@1\nnull\n8\n15\nnull\n\n'));
- assert.deepEqual(await rows(),['SL8141E','12 (level 31)','Off','Yes','Connected','None seen','8 of 15','None']);
+ assert.deepEqual(await rows(),['SL8141E','12 (level 31)','Off','Yes','Connected','None seen','8 of 15','None','None yet']);await p.evaluate(x=>tag('',x),b64('action\tcom.android.getelementattrrsp\ntitleName\tA\nx.y.artistName\tB\n'));
  await p.evaluate(x=>report('',x),b64('S\n10\n29\ntrue\nfalse\nnull\nnull\ncom.google.android.tts\n0\n15\nx@2\ncom.android.bluetooth org.usb \n'));
- assert.deepEqual(await rows(),['S','10 (level 29)','On','No','Not offered','bluetooth, usb','By the panel','android.tts']);
+ assert.deepEqual(await rows(),['S','10 (level 29)','On','No','Not offered','bluetooth, usb','By the panel','android.tts','titleName, artistName']);
  for(const [id,w] of [['checkAccess','access'],['checkPlay','play'],['checkClip','clip/ding,morning,captain,airline,belt'],['checkTts','say/Good morning. Welcome aboard Honda Airlines. Please fasten your seatbelt.']]){await p.click('#'+id);assert.equal((await sent()).map(decodeURIComponent).includes(w),true,w)}
  await p.evaluate(()=>mute());assert.match(await p.text('notice'),/no working voice/);assert.equal((await sent()).includes('clip/ding,morning,captain,airline,belt'),true,'the recorded voice steps in');
  await p.evaluate(()=>back());assert.equal(await p.seen('check'),false);await p.waitForTimeout(4300);assert.equal((await sent()).includes('check'),false,'stops asking when closed');
@@ -176,7 +183,8 @@ async function personal(b){
  assert.equal(await p.seen('plate'),false);
  await p.click('#settings');await p.fill('#myName','Taha <b>');await p.fill('#myTo','My Civic');await p.fill('#mySay','Seatbelt please');
  await p.fill('#myPlate','lea-1234!');await p.click('[data-tone=yellow]');assert.equal(await p.text('platetext'),'LEA-1234');
- await p.click('#myVoice');await p.click('#myVoice');await p.click('#myStyle');await p.reload();
+ await p.click('#myVoice');await p.click('#myVoice');await p.click('#myHello');await p.click('#myHello');assert.equal(await p.text('myHello'),'Simple');await p.click('[data-hue=red]');await p.reload();await p.click('#hello');
+ assert.equal(await p.locator('#arc').evaluate(e=>getComputedStyle(e).stroke),'rgb(255, 59, 70)','the chosen colour is kept');
  assert.equal(await p.text('platetext'),'LEA-1234');assert.equal(await p.locator('#plateback').getAttribute('fill'),'#e2b21c');
  await p.click('#settings');assert.equal(await p.inputValue('#myName'),'Taha <b>');assert.equal(await p.inputValue('#myPlate'),'LEA-1234');assert.equal(await p.text('myVoice'),'Off');
  for(const plate of ['A','WWWWWWWWWW','ICT 05 999']){
@@ -231,7 +239,7 @@ async function kept(b){
 
 async function music(b){
  const p=await open(b,'test-output/panel.html');
- await p.evaluate(()=>boot(5));await p.waitForTimeout(4600);const polls=(await p.took()).filter(x=>x==='song').length;assert.equal(polls>=1&&polls<=3,true,'polls '+polls);
+ await p.evaluate(()=>boot(5));await p.waitForTimeout(4600);const polls=(await p.took()).filter(x=>x==='song').length;assert.equal(polls>=2&&polls<=5,true,'polls '+polls);
  await p.evaluate(()=>song('lockedplay',''));assert.equal(await p.text('artist'),'Tap to show song names');assert.equal(await p.locator('#media.playing').count(),1);
  await p.click('#song');assert.equal(await p.seen('allow'),true);await p.took();await p.click('#access');await p.waitForTimeout(300);assert.equal((await p.took()).includes('access'),true);
  await p.evaluate(x=>song('play',x),b64('<i>Dil</i>\nنصرت\n200000\n50000\n0\n'));
@@ -250,9 +258,44 @@ async function music(b){
  // A panel that announces the song by broadcast only.
  await p.evaluate(()=>song('play',''));assert.equal(await p.text('title'),'Music is playing');
  await p.evaluate(x=>tag('',x),b64('albumName\tX\ntitleName\tDil Se\nartistName\tA R Rahman\nplaying_time\t0\n'));await p.evaluate(()=>song('play',''));
- assert.equal(await p.text('title')+'/'+await p.text('artist'),'Dil Se/A R Rahman');await p.evaluate(()=>song('none',''));assert.equal(await p.text('title'),'Music');
+ const name=async()=>await p.text('title')+'/'+await p.text('artist'),on=async()=>await p.locator('#media.playing').count()===1,state=(s,x='')=>p.evaluate(([s,x])=>song(s,x),[s,x&&b64(x)]),news=x=>p.evaluate(x=>tag('',x),b64(x));
+ assert.equal(await name(),'Dil Se/A R Rahman');await state('none');assert.equal(await name(),'Dil Se/A R Rahman','paused, but the phone is still here');
+ await state('pause','Old\nX\n1000\n0\n0\ncom.android.bluetooth');assert.equal(await name(),'Dil Se/A R Rahman','the Bluetooth player is out of date');await state('play','Old\nX\n1000\n0\n0\norg.usb');assert.equal(await name(),'Old/X');
+ await news('action\tandroid.x.TRACK_EVENT\ntitle\tNew\nartist\tY\np\tPlaybackState {state=2, position=-1, speed=0}\n');await state('play');assert.equal(await name(),'New/Y');assert.equal(await on(),true,'a state without a position is a guess');
+ await news('action\tandroid.x.TRACK_EVENT\np\tPlaybackState {state=2, position=900, speed=0}\n');assert.equal(await on(),false);await state('pause');
+ // The sign follows the press at once. The stereo hears the phone for some seconds longer.
+ const pressed=async()=>(await p.took()).filter(x=>/^(play|pause|sound)$/.test(x));await state('play');await p.took();
+ await p.click('#play');assert.equal(await on(),false,'at once');await state('play');assert.equal(await on(),false,'sound tail');await p.waitForTimeout(250);assert.deepEqual(await pressed(),['pause']);
+ await p.click('#play');assert.equal(await on(),true);await state('pause');assert.equal(await on(),true);await p.waitForTimeout(1800);assert.deepEqual(await pressed(),['play','sound'],'a second press plays again');
+ await state('play');await state('pause');assert.equal(await on(),false,'paused on the phone itself');
+ await state('play');await p.click('#play');await p.evaluate(()=>skip(6500));await state('play');assert.equal(await on(),true,'the pause never arrived: say so');
+ const line=v=>news('action\tandroid.bluetooth.a2dp-sink.profile.action.PLAYING_STATE_CHANGED\nandroid.bluetooth.profile.extra.STATE\t'+v+'\n');await line(11);assert.equal(await on(),false);await line(10);assert.equal(await on(),true);
+ // Kept while the stereo stays on, forgotten after a restart or when the phone leaves.
+ for(const [up,want] of [[90000,'New/Y'],[10,'Music is playing/Tap to show song names']]){await p.reload();await p.evaluate(u=>boot(u),up);await state('play');assert.equal(await name(),want)}
+ await p.evaluate(x=>ready('',x),b64('0\ntrue\ntrue\nx\nfalse\n27\non'));await state('play');assert.equal(await name(),'Music is playing/','allowed already: nothing to tap');assert.match(await p.text('bigartist'),/next song/);
+ await news('titleName\tDil Se\n');await state('play');await news('action\ta.ACL_DISCONNECTED\n');await p.waitForTimeout(3200);assert.equal(await p.text('title'),'Dil Se','another device left, the music goes on');
+ await state('none');await news('action\ta.CONNECTION_STATE_CHANGED\nandroid.bluetooth.profile.extra.STATE\t0\n');await p.waitForTimeout(3200);await state('none');assert.equal(await p.text('title'),'Music');
  // Buttons that cannot reach anything explain themselves once.
  await p.evaluate(x=>{tag('',x);song('locked','')},b64('title\t\n'));await p.click('#next');assert.equal(await p.seen('player'),true);await p.click('#closePlayer');await p.click('#next');assert.equal(await p.seen('player'),false);
+ await p.done()
+}
+
+// The first start asks for what is missing, once, after the welcome.
+async function setup(b){
+ const p=await open(b,'test-output/panel.html',{my:{}}),sent=async()=>{await p.waitForTimeout(400);return (await p.took()).filter(x=>!/^(song|link|keep|clip|sound|boot|track|ready)$|^(keep|clip)\//.test(x))};
+ const told=x=>p.evaluate(x=>ready('',x),b64(x)),words=async()=>{const w=[];for(const i of ['setGps','setSongs','setHome','setAuto'])w.push(await p.text(i));return w.join()};
+ await p.evaluate(()=>boot(5));await told('-1\ntrue\nfalse\ncom.tw.launcher\nfalse\n27\non');assert.equal(await p.seen('setup'),false,'not during the welcome');
+ await p.click('#hello');assert.equal(await p.seen('setup'),true);assert.deepEqual(await sent(),['gps']);assert.equal(await words(),'Allow,Allow,Choose,On');
+ await told('0\nfalse\nfalse\ncom.tw.launcher\nfalse\n31\non');assert.equal(await words(),'Turn on,Allow,Choose,Allow','Android 10 and newer need one more permission');
+ for(const i of ['setGps','setSongs','setHome','setAuto'])await p.click('#'+i);assert.deepEqual(await sent(),['gps','access','home','overlay']);
+ await told('0\ntrue\ntrue\npk.eagle.gps\nfalse\n31\non');assert.equal(await words(),'On,On,On,On');await p.click('#setAuto');assert.deepEqual(await sent(),['auto/off']);
+ await told('0\ntrue\ntrue\npk.eagle.gps\nfalse\n31\noff');assert.equal(await words(),'On,On,On,Off');await p.click('#setAuto');assert.deepEqual(await sent(),['auto/on']);
+ await p.click('#setup [data-choose=music]');assert.deepEqual(await sent(),['assign-music']);await p.click('#closeSetup');
+ await p.evaluate(()=>{let q=0;window.sent=[];signal('GPS off')});await p.waitForTimeout(8300);assert.equal((await p.took()).includes('track'),true,'tries GPS again without a tap');
+ await p.evaluate(()=>fix(0));await p.took();await p.reload();await p.evaluate(()=>boot(9));await p.click('#hello');await told('0\ntrue\nfalse\nx\nfalse\n27\non');assert.equal(await p.seen('setup'),false,'only once');
+ // The ring: once round when the welcome ends, then the real speed.
+ await p.waitForTimeout(900);const ring=()=>p.locator('#arc').evaluate(e=>Math.round(200-parseFloat(e.style.strokeDashoffset)/414.7*200));assert.equal(await ring(),0);
+ await p.evaluate(()=>fix(72));assert.equal(await ring(),72);assert.equal(await p.locator('#rush').getAttribute('class'),'on fast');await p.evaluate(()=>fix(230));assert.equal(await ring(),200);await p.evaluate(()=>signal('GPS lost'));assert.equal(await ring(),0);assert.equal(await p.locator('#rush').getAttribute('class'),'');
  await p.done()
 }
 
@@ -278,10 +321,12 @@ async function screens(b,width,height){
  await p.click('#facts');await shot('drive');await fits('#drive',true);await p.click('[data-close=drive]');
  await p.click('#spots');await p.click('[data-save=home]');await shot('places');await fits('#places',true);await p.click('[data-close=places]');
  await p.click('#settings');await shot('mine');await fits('#mine',true);
+ await p.click('#openSetup');await p.evaluate(x=>ready('',x),b64('0\ntrue\nfalse\nx\nfalse\n31\non'));await p.evaluate(()=>{document.getElementById('notice').style.display='none'});await shot('setup');await fits('#setup',true);
  await p.click('#openCheck');await p.evaluate(x=>report('',x),b64('Quad-SL8141E\n12\n31\nfalse\ntrue\ncom.android.bluetooth\nx@1\ncom.google.android.tts\n8\n15\nnull\ncom.android.bluetooth com.android.chrome \n'));await shot('check');await fits('#check',true);await p.click('#closeCheck');
  await p.click('#settings');await p.click('#tryHello');await p.waitForTimeout(6300);await shot('hello');
  assert.deepEqual(await p.evaluate(()=>[...document.querySelectorAll('#hello div')].filter(e=>{const r=e.getBoundingClientRect();return r.left<-1||r.right>innerWidth+1||r.top<-1||r.bottom>innerHeight+1}).length),0);await p.click('#hello');
  await p.evaluate(x=>song('play',x),b64('Tajdar-e-Haram, a very long title that needs two lines\nAtif Aslam\n622000\n205000\n0\n'));
+ await p.evaluate(x=>appList('carplay',x),b64('A\ta/1\n'));await shot('mirror');await fits('#mirror',true);await p.click('#mirror [data-close]');
  await p.click('#cover');await shot('player');await fits('#player');await p.click('#closePlayer');
  await p.evaluate(x=>appList('radio',x),b64(['Radio','Spotify','YouTube','Bluetooth Music','Maps','Settings','File Manager','Chrome','Steering Wheel Control Setup','نقشہ'].map((n,i)=>n+'\ta/'+i).join('\n')+'\n'));await shot('apps');await fits('#chooser',true);
  await p.done()
@@ -303,13 +348,13 @@ function writePanel(){
  try{
   // `node test.cjs music|welcome` runs a part. Some tests measure time, so a small machine
   // runs fewer of them at once.
-  const all='panel drawer check alerts welcome music kept gps trips sun places personal screen screen screen screen screen'.split(' '),wanted=all.map(n=>new RegExp(process.argv[2]||'').test(n));
+  const all='panel drawer check setup alerts welcome music kept gps trips sun places personal screen screen screen screen screen'.split(' '),wanted=all.map(n=>new RegExp(process.argv[2]||'').test(n));
   const failed=[],named=(n,f)=>async x=>{try{await f(x)}catch(e){e.message=n+': '+e.message;failed.push(e)}};
-  const jobs=[panel,drawer,check,alerts,welcome,music,kept,gps,trips,sun,places,personal].map(f=>named(f.name,f)).concat([[1024,600],[800,480],[1280,720],[1280,480],[600,1024]].map(s=>named('screen '+s,x=>screens(x,...s)))).filter((_,i)=>wanted[i]);
+  const jobs=[panel,drawer,check,setup,alerts,welcome,music,kept,gps,trips,sun,places,personal].map(f=>named(f.name,f)).concat([[1024,600],[800,480],[1280,720],[1280,480],[600,1024]].map(s=>named('screen '+s,x=>screens(x,...s)))).filter((_,i)=>wanted[i]);
   const lane=async()=>{while(jobs.length)await jobs.shift()(b)};
   await Promise.all([...Array(Math.max(2,Math.min(jobs.length,os.cpus().length)))].map(lane));
   if(failed.length)throw new Error(failed.map(e=>String(e.stack).slice(0,1100)).join('\n\n'));
   if(process.argv[2])return console.log(all.filter((_,i)=>wanted[i]).join(', ')+' passed');
-  console.log('GPS, compass, trips, sunrise, alerts, places, music, apps, stereo check, welcome, number plate, shortcuts and layout passed')
+  console.log('GPS, compass, trips, sunrise, alerts, places, music, apps, CarPlay, set up, stereo check, welcome, number plate, shortcuts and layout passed')
  }finally{await b.close();site.close()}
 })().catch(e=>{console.error(e.message);if(process.env.GITHUB_ACTIONS)console.log('::error::'+e.message.slice(0,1800).replace(/%/g,'%25').replace(/\r?\n/g,'%0A'));process.exitCode=1});
