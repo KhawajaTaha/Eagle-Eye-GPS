@@ -145,13 +145,16 @@ jobs:
           sleep 9
           # A drive in Lahore: longitude, latitude, altitude, satellites, knots.
           for i in 1 2 3 4 5 6; do adb emu geo fix 74.35$i 31.520 217 8 20; sleep 1; done
+          adb shell dumpsys location | grep -iE 'last location|Location\[' | head -6 | cut -c1-260 > results/location.txt || true
+          adb shell cat /proc/uptime >> results/location.txt
           check gps
           words gps
           sleep 4
           check stale
           if adb logcat -d -b crash | grep -F "$APP"; then exit 1; fi
           grep '^kept:' results/words.txt | grep -q Taha || { echo 'The name was not kept'; exit 1; }
-          if grep '^named: .' results/words.txt | grep -qv Taha; then echo 'The welcome did not use the name'; exit 1; fi
+          # The welcome lasts eight seconds, so a slow screen read can miss it.
+          if grep '^named:.*|Welcome to' results/words.txt | grep -qv Taha; then echo 'The welcome did not use the name'; exit 1; fi
           grep '^gps:' results/words.txt | grep -qE 'Sunset|Sunrise' || { echo 'The position did not arrive'; exit 1; }
           if grep '^allowed:' results/words.txt | grep -q 'Tap to show song names'; then echo 'Song access did not work'; exit 1; fi
           echo 'APK installation, launch, foreground and resume passed. Inspect the screenshots for UI and sensor behaviour.' >> "$GITHUB_STEP_SUMMARY"
@@ -166,6 +169,7 @@ jobs:
           # Readable from the run page without downloading anything.
           echo "::notice title=Words on screen::$(sed 's/%/%25/g' results/words.txt 2>/dev/null | sed ':a;N;$!ba;s/\n/%0A/g')"
           echo "::notice title=App log::$(tail -15 results/runtime.txt 2>/dev/null | cut -c1-300 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')"
+          echo "::notice title=Location from Android::$(sed ':a;N;$!ba;s/\n/%0A/g' results/location.txt 2>/dev/null)"
           adb emu kill || true
       - uses: actions/upload-artifact@v4
         if: always()
