@@ -74,8 +74,15 @@ jobs:
           adb install -r EagleEyeGPS.apk
           adb shell am start -W -n "$APP/.Home"
           check() {
+            # A window that is just opening or closing has no focus for a moment.
+            for try in 1 2 3 4 5 6; do
+              FOCUS=$(adb shell dumpsys window | grep mCurrentFocus | tr -d '\r' || true)
+              if echo "$FOCUS" | grep -qF "$APP/"; then break; fi
+              sleep 1
+            done
             adb exec-out screencap -p > "results/$1.png"
-            adb shell dumpsys window | grep mCurrentFocus | tee -a results/focus.txt | grep -F "$APP"
+            echo "$1: $FOCUS" >> results/focus.txt
+            if ! echo "$FOCUS" | grep -qF "$APP/"; then echo "$1: the app is not in front: $FOCUS" | tee -a results/words.txt; return 1; fi
             adb shell pidof "$APP"
             echo "Captured $1"
           }
@@ -107,7 +114,8 @@ jobs:
               if [ -n "$AT" ]; then adb shell input tap $AT; sleep 2; return 0; fi
               sleep 1
             done
-            echo "No button called $1"; return 1
+            echo "No button called $1. On screen: $(grep -oE '(text|content-desc)="[^"]+"' results/tap.xml 2>/dev/null | cut -d'"' -f2 | paste -sd'|' | cut -c1-600)" | tee -a results/words.txt
+            return 1
           }
           sleep 4
           check welcome
@@ -116,7 +124,16 @@ jobs:
           adb shell dumpsys audio | grep -iE 'AudioFocus\(\) from|pk.eagle.gps' | tail -8 | cut -c1-220 | tee results/voice.txt
           # The first start asks for the location by itself, then shows what else is missing.
           adb exec-out screencap -p > results/ask.png
-          tap 'While using the app'
+          # If that fails, note it, allow it by hand and go on, so one run shows every fault.
+          ASKED=yes
+          tap 'While using the app' || {
+            ASKED=no
+            adb shell dumpsys window | grep mCurrentFocus | tee -a results/words.txt
+            adb shell pm grant "$APP" android.permission.ACCESS_COARSE_LOCATION
+            adb shell pm grant "$APP" android.permission.ACCESS_FINE_LOCATION
+            adb shell am start -W -n "$APP/.Home"
+            sleep 3
+          }
           check setup
           words setup
           tap Done
@@ -237,6 +254,7 @@ jobs:
           kill "$FEED"
           if adb logcat -d -b crash | grep -F "$APP"; then exit 1; fi
           has() { grep "^$1:" results/words.txt | grep -qE "$2" || { echo "$3"; exit 1; }; }
+          [ "$ASKED" = yes ] || { echo 'The first start did not ask for the location'; exit 1; }
           has setup 'GPS.*Song names.*Home screen.*Open after a restart' 'The first start did not show what is missing'
           has playing '\|Pause\|' 'The sign did not change to pause'
           has paused '\|Play\|' 'The sign did not change to play'
@@ -260,10 +278,11 @@ jobs:
           mkdir -p results
           timeout 10 adb logcat -d -b crash > results/crash.txt || true
           tail -40 results/crash.txt || true
-          timeout 10 adb logcat -d | grep -E 'chromium|pk.eagle.gps|AndroidRuntime|WebViewFactory' | tail -120 > results/runtime.txt || true
+          timeout 10 adb logcat -d | grep -E 'chromium|pk.eagle.gps|E AndroidRuntime|WebViewFactory' | tail -120 > results/runtime.txt || true
           tail -12 results/emulator.txt || true
           # Readable from the run page without downloading anything.
           echo "::notice title=Words on screen::$(sed 's/%/%25/g' results/words.txt 2>/dev/null | sed ':a;N;$!ba;s/\n/%0A/g')"
+          echo "::notice title=Windows::$(tail -8 results/focus.txt 2>/dev/null | cut -c1-160 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')"
           echo "::notice title=App log::$(tail -15 results/runtime.txt 2>/dev/null | cut -c1-300 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')"
           echo "::notice title=Location from Android::$(sed ':a;N;$!ba;s/\n/%0A/g' results/location.txt 2>/dev/null)"
           echo "::notice title=Sound::$(sed 's/%/%25/g' results/voice.txt 2>/dev/null | sed ':a;N;$!ba;s/\n/%0A/g')"
