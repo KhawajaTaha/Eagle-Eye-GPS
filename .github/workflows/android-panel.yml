@@ -1,0 +1,175 @@
+name: Android panel test
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  page:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Page tests in Chrome
+        run: |
+          # The panel uses Roboto Condensed, so the layout test needs it too.
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-roboto-unhinted
+          npm install --no-save playwright
+          node test.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Page-screenshots
+          path: test-output/*.png
+          retention-days: 3
+  panel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Type check and run the native code
+        run: python3 test_native.py
+      - name: Verify APK and launch Android 11
+        timeout-minutes: 10
+        run: |
+          set -eu
+          mkdir results
+          sha256sum EagleEyeGPS.apk | tee results/apk.txt
+          BUILD=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$BUILD" verify --verbose EagleEyeGPS.apk
+          "$(dirname "$BUILD")/aapt" dump badging EagleEyeGPS.apk | sed -n '1,25p'
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH" # later steps need adb too
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          if [ ! -w /dev/kvm ]; then sudo chown "$(id -un)" /dev/kvm; fi
+          # avdmanager and the emulator must agree on where virtual devices live.
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          IMAGE='system-images;android-30;google_apis;x86_64'
+          sdkmanager --install emulator "$IMAGE" > results/sdk.txt
+          echo no | avdmanager create avd --force --name panel --package "$IMAGE"
+          emulator -avd panel -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -cores 2 -memory 2048 >results/emulator.txt 2>&1 &
+          EMU=$!
+          # Stop with a reason if the emulator dies, instead of waiting for the timeout.
+          until adb get-state >/dev/null 2>&1; do kill -0 "$EMU" || { cat results/emulator.txt; exit 1; }; sleep 2; done
+          until [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; do kill -0 "$EMU" || { cat results/emulator.txt; exit 1; }; sleep 2; done
+          adb shell input keyevent 82
+          adb shell wm size 600x1024
+          adb shell wm density 160
+          adb shell settings put system accelerometer_rotation 0
+          adb shell settings put system user_rotation 1
+          adb shell getprop ro.build.version.release
+      - name: Install and exercise the dashboard
+        run: |
+          set -eu
+          APP=pk.eagle.gps
+          adb logcat -c
+          adb install -r EagleEyeGPS.apk
+          adb shell am start -W -n "$APP/.Home"
+          check() {
+            adb exec-out screencap -p > "results/$1.png"
+            adb shell dumpsys window | grep mCurrentFocus | tee -a results/focus.txt | grep -F "$APP"
+            adb shell pidof "$APP"
+            echo "Captured $1"
+          }
+          # Words on the screen, as Android itself reports them.
+          words() {
+            # The dump comes back empty while something on screen is moving, so try again.
+            for try in 1 2 3 4; do
+              rm -f "results/$1.xml"
+              adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+              adb pull /sdcard/ui.xml "results/$1.xml" >/dev/null 2>&1 || true
+              if grep -q 'Open music player' "results/$1.xml" 2>/dev/null; then break; fi
+              sleep 1
+            done
+            echo "$1: $(grep -oE '(text|content-desc)="[^"]+"' "results/$1.xml" 2>/dev/null | cut -d'"' -f2 | awk '!s[$0]++' | paste -sd'|' | cut -c1-1500)" | tee -a results/words.txt
+            adb shell rm -f /sdcard/ui.xml
+          }
+          sleep 4
+          check welcome
+          sleep 10
+          check start
+          words start
+          adb shell screenrecord --time-limit 23 --bit-rate 2500000 /sdcard/panel.mp4 &
+          RECORD=$!
+          sleep 2
+          for step in '870 350 drive' '935 45 closed' '581 532 places' '935 45 back' '66 532 player' '935 45 main' '892 532 apps'; do
+            read -r x y name <<< "$step"
+            adb shell input tap "$x" "$y"
+            sleep 1.5
+            check "$name"
+          done
+          wait "$RECORD" || true
+          adb pull /sdcard/panel.mp4 results/panel.mp4 || true
+          adb shell input keyevent 4
+          sleep 1
+          # Type a name, restart the app, and expect the welcome to use it.
+          adb shell input tap 966 532
+          sleep 1
+          words settings
+          adb shell input tap 330 125
+          sleep 2
+          adb shell input text Taha
+          sleep 1
+          check typing
+          adb shell input keyevent 4
+          sleep 1
+          adb shell am force-stop "$APP"
+          adb shell cmd notification allow_listener "$APP/$APP.Player"
+          adb shell am start -W -n "$APP/.Home"
+          sleep 4
+          check named
+          words named
+          sleep 9
+          words allowed
+          # The name must still be in Settings after the app was killed.
+          adb shell input tap 966 532
+          sleep 1
+          check kept
+          words kept
+          adb shell input keyevent 4
+          adb shell input keyevent 3
+          sleep 1
+          adb shell am start -W -n "$APP/.Home"
+          sleep 2
+          check resume
+          adb shell pm grant "$APP" android.permission.ACCESS_COARSE_LOCATION
+          adb shell pm grant "$APP" android.permission.ACCESS_FINE_LOCATION
+          adb shell am force-stop "$APP"
+          adb shell am start -W -n "$APP/.Home"
+          sleep 4
+          sleep 9
+          # A drive in Lahore: longitude, latitude, altitude, satellites, knots.
+          for i in 1 2 3 4 5 6; do adb emu geo fix 74.35$i 31.520 217 8 20; sleep 1; done
+          check gps
+          words gps
+          sleep 4
+          check stale
+          if adb logcat -d -b crash | grep -F "$APP"; then exit 1; fi
+          grep '^kept:' results/words.txt | grep -q Taha || { echo 'The name was not kept'; exit 1; }
+          if grep '^named: .' results/words.txt | grep -qv Taha; then echo 'The welcome did not use the name'; exit 1; fi
+          grep '^gps:' results/words.txt | grep -qE 'Sunset|Sunrise' || { echo 'The position did not arrive'; exit 1; }
+          if grep '^allowed:' results/words.txt | grep -q 'Tap to show song names'; then echo 'Song access did not work'; exit 1; fi
+          echo 'APK installation, launch, foreground and resume passed. Inspect the screenshots for UI and sensor behaviour.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Collect emulator diagnostics
+        if: always()
+        run: |
+          mkdir -p results
+          timeout 10 adb logcat -d -b crash > results/crash.txt || true
+          tail -40 results/crash.txt || true
+          timeout 10 adb logcat -d | grep -E 'chromium|pk.eagle.gps|AndroidRuntime|WebViewFactory' | tail -120 > results/runtime.txt || true
+          tail -12 results/emulator.txt || true
+          # Readable from the run page without downloading anything.
+          echo "::notice title=Words on screen::$(sed 's/%/%25/g' results/words.txt 2>/dev/null | sed ':a;N;$!ba;s/\n/%0A/g')"
+          echo "::notice title=App log::$(tail -15 results/runtime.txt 2>/dev/null | cut -c1-300 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')"
+          adb emu kill || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Android-panel-test
+          path: results/
+          retention-days: 3
