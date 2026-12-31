@@ -165,6 +165,7 @@ async function check(b){
  await p.evaluate(x=>report('',x),b64('S\n10\n29\ntrue\nfalse\nnull\nnull\ncom.google.android.tts\n0\n15\nx@2\ncom.android.bluetooth org.usb \n'));
  assert.deepEqual(await rows(),['S','10 (level 29)','On','No','Not offered','bluetooth, usb','By the panel','android.tts']);
  for(const [id,w] of [['checkAccess','access'],['checkPlay','play'],['checkClip','clip/ding,morning,captain,airline,belt'],['checkTts','say/Good morning. Welcome aboard Honda Airlines. Please fasten your seatbelt.']]){await p.click('#'+id);assert.equal((await sent()).map(decodeURIComponent).includes(w),true,w)}
+ await p.evaluate(()=>mute());assert.match(await p.text('notice'),/no working voice/);assert.equal((await sent()).includes('clip/ding,morning,captain,airline,belt'),true,'the recorded voice steps in');
  await p.evaluate(()=>back());assert.equal(await p.seen('check'),false);await p.waitForTimeout(4300);assert.equal((await sent()).includes('check'),false,'stops asking when closed');
  await p.done()
 }
@@ -196,7 +197,7 @@ async function welcome(b){
  await p.waitForTimeout(1000);assert.deepEqual(await said(),['clip/ding,morning,n-taha,aboard,belt'],'the voice starts with the lights');
  await p.waitForTimeout(5800);for(const id of ['who','where','belt'])assert.equal(await p.locator('#'+id).evaluate(e=>getComputedStyle(e.closest('#hello>div')).opacity),'1',id);
  assert.equal(await p.text('who')+'/'+await p.text('where'),'Good morning, Taha/Welcome aboard My Civic');
- await p.waitForTimeout(5400);assert.equal(await showing(),false,'ends by itself');assert.deepEqual(await said(),[]);
+ await p.waitForTimeout(6600);assert.equal(await showing(),false,'ends by itself');assert.deepEqual(await said(),[]);
  const start=async(up,store)=>{await p.evaluate(x=>{for(const k in x)localStorage.setItem(k,x[k]);Storage.prototype.setItem=()=>{}},store);await p.reload();await p.evaluate(u=>boot(u),up);return showing()};
  assert.equal(await start(900000,{up:'600000',away:'1'}),false,'back from Maps');
  assert.equal(await start(30000,{up:'600000',away:'1'}),true,'stereo restarted while Maps was open');

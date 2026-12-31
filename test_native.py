@@ -10,6 +10,7 @@ behaves, or that an Android method signature exists. It reads EagleEyeGPS.apk.
 from struct import unpack_from
 from zipfile import ZipFile
 from base64 import b64decode,b64encode
+from pathlib import Path
 import re
 
 OBJ='Ljava/lang/Object;'
@@ -63,7 +64,7 @@ class Dex:
 
 def s16(v):return v-65536 if v>32767 else v
 def s8(v):return v-256 if v>127 else v
-def width(op):return 1 if op in (7,10,11,12,13,14,15,0x11,0x21) else 3 if 0x6e<=op<=0x74 else 2
+def width(op):return 1 if op in (1,7,10,11,12,13,14,15,0x11,0x21) else 3 if 0x6e<=op<=0x74 else 2
 def args(w,pc):
     if w[pc]&255==0x74:return list(range(w[pc+2],w[pc+2]+(w[pc]>>8)))
     n=w[pc]>>12
@@ -113,7 +114,9 @@ def check(d,mi):
             if t in ('J','D'):R[r+1]=t+'2'
         nxt=[pc+width(op)]
         result=pend.get(pc)
-        if op==7:put(A,R[B])
+        if op==1:need(B,'I');put(A,'I')
+        elif op==7:
+            assert R[B]=='0' or isref(R[B]),where(pc,'moves %s as an object'%R[B]);put(A,R[B])
         elif op in (10,11,12):
             assert result,where(pc,'no result to move')
             assert (op==11)==(result in ('J','D')) and (op==12)==isref(result),where(pc,'wrong move-result')
@@ -591,4 +594,10 @@ if __name__=='__main__':
     for mi in dex.code:check(dex,mi)
     print('Type check passed for',len(dex.code),'methods')
     scenarios(dex)
+    fake=Path('FakePhone.apk')
+    if fake.exists():
+        PARENT['Landroid/service/media/MediaBrowserService;']='Landroid/content/Context;'
+        phone=Dex(ZipFile(fake).read('classes.dex'))
+        for mi in phone.code:check(phone,mi)
+        print('Type check passed for the test phone')
     print('GPS, places, apps, icons, phone music, volume, voice, song names and error paths passed')

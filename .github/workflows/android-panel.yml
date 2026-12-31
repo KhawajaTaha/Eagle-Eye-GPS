@@ -34,9 +34,9 @@ jobs:
           persist-credentials: false
       - name: Type check and run the native code
         run: |
-          python3 test_native.py
           python3 -m pip install -q --user -r requirements.txt || python3 -m pip install -q --user --break-system-packages -r requirements.txt
           python3 fake_phone.py
+          python3 test_native.py
       - name: Verify APK and launch Android 11
         timeout-minutes: 10
         run: |
@@ -114,9 +114,10 @@ jobs:
           check icons
           adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
           adb pull /sdcard/ui.xml results/icons.xml >/dev/null 2>&1 || true
-          # A tile shows the first letter of its app until the icon has arrived.
+          # A tile shows the first letter of its app until the icon has arrived. N, E, S and W are
+          # on the compass.
           ICONS=$(grep -cE 'text="(Chrome|Contacts|Clock)"' results/icons.xml || true)
-          LETTERS=$(grep -oE 'text="([A-Z])( ?\1[^"]*)?"' results/icons.xml | paste -sd' ' || true)
+          LETTERS=$(grep -oE 'text="[A-DF-MO-RT-VX-Z]"' results/icons.xml | paste -sd' ' || true)
           echo "icons: apps found $ICONS, letters left: $LETTERS, $(grep -oE 'text="[^"]+"' results/icons.xml | cut -d'"' -f2 | paste -sd'|' | cut -c1-400)" | tee -a results/words.txt
           adb shell input keyevent 4
           sleep 1

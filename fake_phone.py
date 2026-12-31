@@ -58,7 +58,7 @@ b.new(1,StateBuilder)
 b.call('d',[1],StateBuilder,'<init>','V')
 b.wide(2,1000)
 b.op(0x0415,0x3f80) # v4 = 1.0f
-b.op(0xf507) # move v5, v15
+b.op(0xf501) # move v5, v15
 b.call('v',[1,5,2,3,4],StateBuilder,'setState',StateBuilder,'I','J','F')
 b.wide(2,1|2|4|16|32|512) # stop, pause, play, previous, next, toggle
 b.call('v',[1,2,3],StateBuilder,'setActions',StateBuilder,'J')

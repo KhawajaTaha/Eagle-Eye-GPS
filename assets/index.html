@@ -817,7 +817,7 @@ el('closeCheck').onclick=function(){clearInterval(checking);el('check').classNam
 el('checkAccess').onclick=function(){leaving();action('access')};
 el('checkPlay').onclick=function(){action('play');setTimeout(askSong,700)};
 el('checkClip').onclick=function(){action('clip/'+greeting().join(','))};
-el('checkTts').onclick=function(){trying=true;action('say/'+encodeURIComponent(speech()))};
+el('checkTts').onclick=function(){trying=true;lastClips=greeting();action('say/'+encodeURIComponent(speech()))};
 function closeMine(){if(el('mine').className==='sheet')return;if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();if(keeping!==null)flush();el('mine').className='sheet'}
 el('settings').onclick=function(){
  if(moving)return notice('Park first, then change settings.');
@@ -878,7 +878,7 @@ function hello(now){
  if(my.speak==='tts')step(1900,speak);
  step(2700,function(){show('dawn')});
  step(5200,function(){show('belt')});
- step(my.speak==='off'?8000:11500,function(){endHello()})
+ step(my.speak==='off'?8000:12600,function(){endHello()})
 }
 function endHello(quiet){
  steps.forEach(clearTimeout);steps=[];
