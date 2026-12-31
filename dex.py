@@ -129,6 +129,8 @@ class Body:
     def array(self,r,size,t):self.op(0x23|r<<8|size<<12,('ti',self.d.typ(t)))
     def get(self,r,obj,f):self.op(0x54|r<<8|obj<<12,('fi',f))
     def put(self,r,obj,f):self.op(0x5b|r<<8|obj<<12,('fi',f))
+    def geti(self,r,obj,f):self.op(0x52|r<<8|obj<<12,('fi',f))
+    def puti(self,r,obj,f):self.op(0x59|r<<8|obj<<12,('fi',f))
     def call(self,kind,regs,c,name,ret,*args,out=None):
         m=self.d.method(c,name,ret,*args)
         assert len(regs)==(0 if kind=='s' else 1)+sum(2 if t in ('D','J') else 1 for t in args),m

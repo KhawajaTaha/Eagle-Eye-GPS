@@ -33,7 +33,10 @@ jobs:
         with:
           persist-credentials: false
       - name: Type check and run the native code
-        run: python3 test_native.py
+        run: |
+          python3 test_native.py
+          python3 -m pip install -q --user -r requirements.txt || python3 -m pip install -q --user --break-system-packages -r requirements.txt
+          python3 fake_phone.py
       - name: Verify APK and launch Android 11
         timeout-minutes: 10
         run: |
@@ -91,13 +94,15 @@ jobs:
           }
           sleep 4
           check welcome
-          sleep 10
+          sleep 14
+          # The welcome is spoken by the app itself. It gives the sound back only after the last clip.
+          adb shell dumpsys audio | grep -iE 'AudioFocus\(\) from|pk.eagle.gps' | tail -8 | cut -c1-220 | tee results/voice.txt
           check start
           words start
           adb shell screenrecord --time-limit 23 --bit-rate 2500000 /sdcard/panel.mp4 &
           RECORD=$!
           sleep 2
-          for step in '870 350 drive' '935 45 closed' '581 532 places' '935 45 back' '66 532 player' '935 45 main' '892 532 apps'; do
+          for step in '870 350 drive' '935 45 closed' '600 532 places' '935 45 back' '66 532 player' '935 45 main' '873 532 apps'; do
             read -r x y name <<< "$step"
             adb shell input tap "$x" "$y"
             sleep 1.5
@@ -105,10 +110,40 @@ jobs:
           done
           wait "$RECORD" || true
           adb pull /sdcard/panel.mp4 results/panel.mp4 || true
+          sleep 2
+          check icons
+          adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+          adb pull /sdcard/ui.xml results/icons.xml >/dev/null 2>&1 || true
+          # A tile shows the first letter of its app until the icon has arrived.
+          ICONS=$(grep -cE 'text="(Chrome|Contacts|Clock)"' results/icons.xml || true)
+          LETTERS=$(grep -oE 'text="([A-Z])( ?\1[^"]*)?"' results/icons.xml | paste -sd' ' || true)
+          echo "icons: apps found $ICONS, letters left: $LETTERS, $(grep -oE 'text="[^"]+"' results/icons.xml | cut -d'"' -f2 | paste -sd'|' | cut -c1-400)" | tee -a results/words.txt
           adb shell input keyevent 4
           sleep 1
+          # A phone connected over Bluetooth, before any access is allowed. The app looks for it at
+          # every start, and each button must reach it exactly once.
+          adb install -r FakePhone.apk
+          adb shell am force-stop "$APP"
+          adb shell am start -W -n "$APP/.Home"
+          sleep 18
+          words phone
+          adb logcat -c
+          for x in 286 356 216; do adb shell input tap "$x" 555; sleep 2; done
+          words playing
+          adb shell input tap 286 555
+          sleep 2
+          check phone
+          echo "buttons: $(adb logcat -d -s FakePhone:I | grep -o 'on[A-Z][A-Za-z]*' | paste -sd' ')" | tee -a results/words.txt
           # Type a name, restart the app, and expect the welcome to use it.
-          adb shell input tap 966 532
+          adb shell input tap 964 532
+          sleep 1
+          adb shell input tap 940 536
+          sleep 2
+          check stereo
+          words stereo
+          adb shell input tap 935 45
+          sleep 1
+          adb shell input tap 964 532
           sleep 1
           words settings
           adb shell input tap 330 125
@@ -121,13 +156,13 @@ jobs:
           adb shell am force-stop "$APP"
           adb shell cmd notification allow_listener "$APP/$APP.Player"
           adb shell am start -W -n "$APP/.Home"
-          sleep 4
+          sleep 7
           check named
           words named
           sleep 9
           words allowed
           # The name must still be in Settings after the app was killed.
-          adb shell input tap 966 532
+          adb shell input tap 964 532
           sleep 1
           check kept
           words kept
@@ -141,21 +176,29 @@ jobs:
           adb shell pm grant "$APP" android.permission.ACCESS_FINE_LOCATION
           adb shell am force-stop "$APP"
           adb shell am start -W -n "$APP/.Home"
-          sleep 4
-          sleep 9
-          # A drive in Lahore: longitude, latitude, altitude, satellites, knots.
-          for i in 1 2 3 4 5 6; do adb emu geo fix 74.35$i 31.520 217 8 20; sleep 1; done
+          sleep 14
+          # A drive in Lahore: longitude, latitude, altitude, satellites, knots. It goes on while
+          # the screen is read, because an old speed disappears after three seconds.
+          (i=0; while true; do i=$((i+1)); adb emu geo fix 74.35$((i%10)) 31.520 217 8 20 >/dev/null; sleep 1; done) &
+          FEED=$!
+          sleep 6
           adb shell dumpsys location | grep -iE 'last location|Location\[' | head -6 | cut -c1-260 > results/location.txt || true
           adb shell cat /proc/uptime >> results/location.txt
           check gps
           words gps
-          sleep 4
+          kill "$FEED"
+          sleep 5
           check stale
           if adb logcat -d -b crash | grep -F "$APP"; then exit 1; fi
           grep '^kept:' results/words.txt | grep -q Taha || { echo 'The name was not kept'; exit 1; }
-          # The welcome lasts eight seconds, so a slow screen read can miss it.
-          if grep '^named:.*|Welcome to' results/words.txt | grep -qv Taha; then echo 'The welcome did not use the name'; exit 1; fi
+          # The welcome lasts eleven seconds, so a slow screen read can miss it.
+          if grep '^named:.*Welcome aboard' results/words.txt | grep -qv Taha; then echo 'The welcome did not use the name'; exit 1; fi
           grep '^gps:' results/words.txt | grep -qE 'Sunset|Sunrise' || { echo 'The position did not arrive'; exit 1; }
+          grep '^gps:' results/words.txt | grep -q '|37|' || { echo 'The speed did not arrive'; exit 1; }
+          grep -q '^buttons: onPlay onSkipToNext onSkipToPrevious onPause$' results/words.txt || { echo 'The music buttons did not reach the phone'; exit 1; }
+          grep '^phone:' results/words.txt | grep -q 'Test Song' || { echo 'The song of the phone is missing'; exit 1; }
+          [ "$ICONS" -ge 1 ] && [ -z "$LETTERS" ] || { echo 'App icons are missing'; exit 1; }
+          grep -qi 'abandon' results/voice.txt || { echo 'The recorded voice did not play to the end'; exit 1; }
           if grep '^allowed:' results/words.txt | grep -q 'Tap to show song names'; then echo 'Song access did not work'; exit 1; fi
           echo 'APK installation, launch, foreground and resume passed. Inspect the screenshots for UI and sensor behaviour.' >> "$GITHUB_STEP_SUMMARY"
       - name: Collect emulator diagnostics
@@ -170,6 +213,7 @@ jobs:
           echo "::notice title=Words on screen::$(sed 's/%/%25/g' results/words.txt 2>/dev/null | sed ':a;N;$!ba;s/\n/%0A/g')"
           echo "::notice title=App log::$(tail -15 results/runtime.txt 2>/dev/null | cut -c1-300 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')"
           echo "::notice title=Location from Android::$(sed ':a;N;$!ba;s/\n/%0A/g' results/location.txt 2>/dev/null)"
+          echo "::notice title=Sound::$(sed 's/%/%25/g' results/voice.txt 2>/dev/null | sed ':a;N;$!ba;s/\n/%0A/g')"
           adb emu kill || true
       - uses: actions/upload-artifact@v4
         if: always()

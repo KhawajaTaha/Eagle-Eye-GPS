@@ -48,8 +48,9 @@ header{height:20%;flex:none;display:flex;justify-content:space-between;padding:0
 #fix i{width:2.2vmin;height:2.2vmin;border-radius:50%;background:#59616a;margin-right:1.8vmin;flex:none}
 #fix.good i{background:#3ddc84}#fix.weak i{background:#ff9d2e}
 #car{position:absolute;left:25%;width:50%;bottom:0;height:50vmin;transition:transform 1.1s cubic-bezier(.3,0,.2,1);transform-origin:50% 100%}
-#car>svg{width:100%;height:100%;display:block;overflow:visible}
-.glow{display:none}
+#car svg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible}
+#lamps g{opacity:0;transition:opacity .9s}
+.dusk #lamps .low{opacity:.8} /* after sunset the car has its lights on */
 #facts{width:25%;display:block;z-index:1;font-size:3.2vmin;color:#a9b1b8}
 #facts span{display:flex;justify-content:space-between;align-items:baseline;line-height:1;padding:1.05vmin 0}
 #facts b{font-size:5.2vmin;font-weight:600;color:#f3f0e6;white-space:nowrap}
@@ -80,8 +81,8 @@ nav{height:20%;flex:none;display:flex;align-items:stretch;padding:0 1.4% 1.4%}
 .pauseicon,.playing .playicon{display:none}
 .playing .pauseicon{display:inline}
 #dock{display:flex;flex:1}
-#dock button{flex:1;flex-direction:column;font-size:3vmin;border-radius:2vmin}
-#dock svg{margin-bottom:1.1vmin}
+#dock button{flex:1;flex-direction:column;font-size:3.2vmin;border-radius:2vmin}
+#dock svg{margin-bottom:1.1vmin;width:6.8vmin;height:6.8vmin}
 nav button:active,#tools button:active,#player .keys button:active{background:rgba(244,241,232,.16)}
 
 .sheet{position:absolute;top:0;right:0;bottom:0;left:0;background:#0d1013;z-index:3;display:none;flex-direction:column;padding:0 2.6%}
@@ -100,15 +101,16 @@ nav button:active,#tools button:active,#player .keys button:active{background:rg
 .col:first-child{padding-right:4%}
 .col .choice:first-child{border-top:0;padding-top:0}
 .col p{font-size:3vmin}
-.col .choice{padding:1.8vmin 0}
+.col .choice{padding:1.5vmin 0}
 .col .choice>div{padding-right:2.4vmin}
 .col .key{min-width:19vmin;padding:0 2.4vmin}
-#list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-wrap:wrap;align-content:flex-start;margin:0 -0.6%;padding-bottom:2vmin}
-#list button{width:32.13%;margin:.6%;height:13.5vmin;border-radius:1.6vmin;background:#1a1f24;font-size:3.6vmin;justify-content:flex-start;text-align:left;padding:0 2.4vmin;overflow:hidden}
-#list button:active{background:#3b444c}
-#list i{flex:none;width:7.6vmin;height:7.6vmin;line-height:7.6vmin;text-align:center;border-radius:50%;background:#39424a;font-style:normal;font-weight:600;margin-right:2vmin}
-#list span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#list small{display:block;font-size:2.7vmin;color:#a9b1b9}
+#list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-wrap:wrap;align-content:flex-start;margin:0 -1%;padding-bottom:2vmin}
+#list h3{width:100%;font-size:3.4vmin;font-weight:400;color:#a9b1b8;margin:.4vmin 1.4% 1.6vmin}
+#list button{width:16.66%;height:27vmin;flex-direction:column;justify-content:flex-start;font-size:3.1vmin}
+#list .tile{width:18vmin;height:18vmin;border-radius:4.4vmin;background:#1d2328;display:flex;align-items:center;justify-content:center;margin-bottom:1.3vmin;font-size:8vmin;font-weight:600;color:#a9b1b9;transition:transform .12s}
+#list button:active .tile{transform:scale(.92)}
+#list img{width:12.4vmin;height:12.4vmin;display:block}
+#list .name{width:92%;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* Settings */
 label.choice{cursor:default}
@@ -118,7 +120,7 @@ input[type=text]:focus{border-color:#f4f1e8}
 input::placeholder{color:#8a939c}
 #mine .body{flex:1;overflow-y:auto;min-height:0;display:flex;padding-top:1.4vmin}
 .col #tones{padding:0 1vmin 0 0}
-#bigplate{height:17vmin;width:52vmin;margin:3vmin auto 0;border-radius:1.8vmin;border:.6vmin solid #39424a;font-size:11vmin;line-height:16vmin;font-weight:700;text-align:center;letter-spacing:.4vmin;white-space:nowrap;overflow:hidden}
+#bigplate{height:14.6vmin;width:46vmin;margin:1.4vmin auto 0;border-radius:1.8vmin;border:.6vmin solid #39424a;font-size:9.6vmin;line-height:13.6vmin;font-weight:700;text-align:center;letter-spacing:.4vmin;white-space:nowrap;overflow:hidden}
 .top .key+.key{margin-left:1.6vmin}
 .top>div{display:flex}
 #chooser .top>div{display:block}
@@ -131,9 +133,11 @@ input::placeholder{color:#8a939c}
 
 /* Music player */
 #player .body{flex:1;min-height:0;display:flex;align-items:center;padding-bottom:4%}
-#bigcover{flex:none;width:58vmin;height:58vmin;border-radius:2vmin;background:#1a1f24;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;margin-right:5%}
-#bigcover .bars{height:24vmin}
-#bigcover .bars i{width:4vmin;margin:0 1.4vmin}
+#bigcover{flex:none;width:62vmin;height:62vmin;border-radius:3vmin;background:#1a1f24;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;margin-right:5%}
+#bigcover .bars{height:30vmin}
+#bigcover .bars i{width:3.2vmin;margin:0 1vmin;border-radius:1.6vmin;transform:scaleY(.12);transform-origin:center}
+#player.playing #bigcover .bars i{background:#ffe2a6}
+.playing .bars i:nth-child(5){animation-duration:.55s}.playing .bars i:nth-child(6){animation-duration:.98s}.playing .bars i:nth-child(7){animation-duration:.69s}
 #player .side{flex:1;min-width:0}
 #bigtitle{font-size:7.4vmin;line-height:1.12;font-weight:600;max-height:2.24em;overflow:hidden}
 #bigartist{font-size:4.4vmin;color:#c3cad0;margin:1vmin 0 3.4vmin;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -166,20 +170,31 @@ input::placeholder{color:#8a939c}
 .stepper b{width:15vmin;text-align:center;margin:0!important}
 .stepper .key{min-width:11vmin;padding:0;font-size:5vmin}
 
-/* Welcome: the car alone under the sky. Then the dashboard appears around it. */
-nav{position:relative;z-index:1}header,nav,#pace,#facts{transition:opacity .7s}
-.hello header,.hello nav,.hello #pace,.hello #facts,.wait main{opacity:0}
-.hello #car{transform:translateY(9vmin) scale(1.22);animation:rise 1.3s ease-out}
-@keyframes rise{from{opacity:0}to{opacity:1}}
-.blip .amberL,.blip .amberR,.lit .dip{display:block}
+/* Start: black, the headlights catch, their light runs along the car, then the sky comes up
+   and the dashboard appears around it. Only opacity and transform move: the panel is slow. */
+nav{position:relative;z-index:1}header,nav,#pace,#facts{transition:opacity .7s}#sky{transition:opacity 1.6s}
+.hello header,.hello nav,.hello #pace,.hello #facts,.hello #sky,.wait main{opacity:0}
+.hello.dawn #sky{opacity:1}
+.hello #car{transform:translate(17%,5vmin) scale(1.7);transition:none}
+.hello.shown #car{transform:translateY(8vmin) scale(1.22);transition:transform 3.2s cubic-bezier(.25,0,.15,1)}
+#dark{display:none;position:absolute;left:0;top:-80%;bottom:-40%;width:300%;background:linear-gradient(90deg,rgba(4,5,6,0),#040506 25%);transform:translateX(-25%)}
+.hello #dark{display:block}
+.hello.shown #dark{transform:translateX(36%);transition:transform 2.3s ease-in,opacity .9s}
+.hello.dawn #dark{opacity:0}
+.hello #lamps g{opacity:0;transition:none}
+.hello.one #lamps .left,.hello.lit #lamps .right{opacity:1;animation:catch .42s linear}
+.hello.lit #lamps .streak{opacity:0;animation:streak 1.5s ease-out}
+.hello.lit #lamps .floor{opacity:1;transition:opacity 1.4s}
+@keyframes catch{0%{opacity:0}18%{opacity:.9}34%{opacity:.15}60%{opacity:1}76%{opacity:.6}100%{opacity:1}}
+@keyframes streak{0%{opacity:0}22%{opacity:1}100%{opacity:0}}
 #hello{display:none;position:absolute;top:0;right:0;bottom:0;left:0;z-index:4;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;padding:4.5vmin 5%}
 .hello #hello{display:flex}
-#hello>div{animation:rise .9s .7s ease-out both}
+#hello>div{opacity:0;transition:opacity .9s}.dawn #hello>div:first-child,.belt #belt{opacity:1!important}
 #who{font-size:5.4vmin;color:#f3f0e6;min-height:6.4vmin}
 #where{font-size:11.5vmin;line-height:1.1;font-weight:600;white-space:nowrap}
 #belt{display:flex;align-items:center;font-size:5vmin;background:#f4f1e8;color:#101316;border-radius:1.6vmin;padding:2vmin 4vmin}
 #belt svg{width:7.4vmin;height:7.4vmin;margin-right:2.4vmin;stroke:#c8201b;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round;flex:none}
-@media(prefers-reduced-motion:reduce){header,nav,#car,#pace,#facts{transition:none}.hello #car,#hello>div,.playing .bars i{animation:none}.playing .bars i{transform:scaleY(.7)}}
+@media(prefers-reduced-motion:reduce){header,nav,#car,#pace,#facts{transition:none}#hello>div,#sky,.hello.shown #car,.hello.shown #dark{transition:none}.hello #lamps g,.playing .bars i{animation:none!important}.playing .bars i{transform:scaleY(.7)}}
 
 #notice{position:absolute;left:27%;right:27%;top:2.2vmin;padding:2.6vmin 4vmin;background:#f4f1e8;color:#101316;border-radius:1.6vmin;text-align:center;font-size:3.6vmin;display:none;z-index:5}
 #shade{display:none;position:absolute;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,.28);pointer-events:none;z-index:6}
@@ -193,7 +208,7 @@ nav{position:relative;z-index:1}header,nav,#pace,#facts{transition:opacity .7s}
  #pace{width:46%}#facts{width:48%}#car{position:relative;left:auto;width:100%;height:52vmin;order:-1}
  nav{height:26%;flex-direction:column}#media{width:100%;height:48%;margin:0 0 1.4%}#dock{height:50%}.top{height:10%}
  .wide .body,#mine .body{display:block}.third,.col{width:100%;padding:0 0 4vmin!important}
- #list button{width:48.8%}
+ #list button{width:25%}
  #player .body{flex-direction:column;justify-content:center}#bigcover{margin:0 0 4vmin}#player .side{flex:none;width:100%}#where{font-size:9.4vmin}
 }
 </style>
@@ -215,15 +230,15 @@ nav{position:relative;z-index:1}header,nav,#pace,#facts{transition:opacity .7s}
 <div id="car"><svg viewBox="20 104 930 496" preserveAspectRatio="xMidYMax meet" text-anchor="middle">
 <defs>
 <radialGradient id="beam"><stop stop-color="#fff"/><stop offset=".18" stop-color="#fff6dc" stop-opacity=".95"/><stop offset=".45" stop-color="#ffe9b0" stop-opacity=".28"/><stop offset="1" stop-color="#ffe9b0" stop-opacity="0"/></radialGradient>
-<radialGradient id="amber"><stop stop-color="#fff3cf"/><stop offset=".25" stop-color="#ffab1a" stop-opacity=".95"/><stop offset="1" stop-color="#ff8a00" stop-opacity="0"/></radialGradient>
 <linearGradient id="plateshade" x2="0" y2="1"><stop stop-opacity=".34"/><stop offset=".35" stop-opacity=".06"/><stop offset="1" stop-opacity=".22"/></linearGradient>
 </defs>
 <image id="civic" width="960" height="640"/>
 <g id="plate" transform="rotate(1.2 209 427)" display="none"><rect id="plateback" x="162" y="402" width="94" height="50" rx="4"/><text id="platetext" x="209" y="439" font-size="35" font-weight="700"></text><rect x="162" y="402" width="94" height="50" rx="4" fill="url(#plateshade)" stroke="#0a0b0c" stroke-width="1.500"/></g>
-<g class="glow dip"><circle cx="94" cy="345" r="80" fill="url(#beam)"/><circle cx="415" cy="346" r="92" fill="url(#beam)"/><ellipse cx="90" cy="590" rx="90" ry="34" fill="url(#beam)" opacity=".35"/><ellipse cx="400" cy="600" rx="120" ry="34" fill="url(#beam)" opacity=".35"/></g>
-<!-- The car faces the viewer, so its own left side is on the right of the photo. -->
-<g class="glow amberL"><g class="pulse"><circle cx="468" cy="326" r="52" fill="url(#amber)"/><circle cx="585" cy="334" r="26" fill="url(#amber)"/><circle cx="902" cy="284" r="50" fill="url(#amber)"/></g></g>
-<g class="glow amberR"><g class="pulse"><circle cx="76" cy="332" r="48" fill="url(#amber)"/></g></g>
+</svg><div id="dark"></div>
+<svg id="lamps" viewBox="20 104 930 496" preserveAspectRatio="xMidYMax meet">
+<g class="low left"><circle cx="94" cy="345" r="80" fill="url(#beam)"/></g><g class="low right"><circle cx="415" cy="346" r="92" fill="url(#beam)"/></g>
+<g class="low floor"><ellipse cx="90" cy="590" rx="90" ry="34" fill="url(#beam)" opacity=".35"/><ellipse cx="400" cy="600" rx="120" ry="34" fill="url(#beam)" opacity=".35"/></g>
+<g class="streak"><ellipse cx="255" cy="346" rx="620" ry="5" fill="url(#beam)"/><ellipse cx="255" cy="346" rx="420" ry="26" fill="url(#beam)" opacity=".35"/></g>
 </svg></div>
 <button id="facts" aria-label="Open drive details"><span>Trip<b id="km">–</b></span><span>Driving<b id="time1">–</b></span><span>Average<b id="avg">–</b></span><span>Top speed<b id="top">–</b></span><span>Altitude<b id="alt">–</b></span></button>
 </div>
@@ -241,7 +256,6 @@ nav{position:relative;z-index:1}header,nav,#pace,#facts{transition:opacity .7s}
 <button id="spots"><svg viewBox="0 0 24 24"><path d="M12 22C7 16 5 13 5 9.500a7 7 0 0 1 14 0C19 13 17 16 12 22Z"/><circle cx="12" cy="9.500" r="2.600"/></svg>Places</button>
 <button id="music"><svg viewBox="0 0 24 24"><path d="M8 18V5l12-3v13"/><ellipse cx="5" cy="18" rx="3" ry="2.600"/><ellipse cx="17" cy="15" rx="3" ry="2.600"/></svg>Music</button>
 <button id="radio"><svg viewBox="0 0 24 24"><rect x="2.500" y="8" width="19" height="12.500" rx="2"/><path d="M6 8 17 3M6 12h6M6 16h6"/><circle cx="17" cy="14.200" r="2.400"/></svg>Radio</button>
-<button id="phone"><svg viewBox="0 0 24 24"><path d="M5 3h4l1.600 5L8 9.600a12 12 0 0 0 6.400 6.400L16 13.400l5 1.600v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2Z"/></svg>Phone</button>
 <button id="apps"><svg viewBox="0 0 24 24"><path d="M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4ZM14 14h6v6h-6Z"/></svg>Apps</button>
 <button id="settings"><svg viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg>Settings</button>
 </div>
@@ -281,27 +295,37 @@ nav{position:relative;z-index:1}header,nav,#pace,#facts{transition:opacity .7s}
 <label class="choice"><b>Welcome to</b><input type="text" id="myTo" maxlength="26" placeholder="Eagle Eye" autocomplete="off"></label>
 <label class="choice"><b>Message</b><input type="text" id="mySay" maxlength="48" placeholder="Please fasten your seatbelt" autocomplete="off"></label>
 <label class="choice"><b>Number plate</b><input type="text" id="myPlate" maxlength="10" placeholder="ABC 123" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+<div class="choice"><div><b>Plate colour</b></div><div id="tones"><button class="tone-white" data-tone="white">White</button><button class="tone-yellow" data-tone="yellow">Yellow</button><button class="tone-black" data-tone="black">Black</button></div></div>
 <div id="bigplate"></div>
 </div>
 <div class="col">
-<div class="choice"><div><b>Plate colour</b></div><div id="tones"><button class="tone-white" data-tone="white">White</button><button class="tone-yellow" data-tone="yellow">Yellow</button><button class="tone-black" data-tone="black">Black</button></div></div>
 <div class="choice"><div><b>Speed alert</b><p>Warns you above this speed.</p></div><div class="stepper"><button class="key" id="slower" aria-label="Lower limit">−</button><b id="limitText"></b><button class="key" id="faster" aria-label="Higher limit">+</button></div></div>
 <div class="choice"><div><b>Dim the screen</b><p>Auto follows sunset and sunrise.</p></div><button class="key" id="myDim"></button></div>
 <div class="choice"><div><b>Welcome screen</b><p>Shows at every start.</p></div><div class="pair"><button class="key" id="tryHello">Play</button><button class="key switch" id="myHello"></button></div></div>
-<div class="choice"><div><b>Voice</b><p>Welcome, speed alert and rest reminder.</p></div><button class="key switch" id="myVoice"></button></div>
+<div class="choice"><div><b>Welcome style</b></div><button class="key" id="myStyle"></button></div>
+<div class="choice"><div><b>Voice</b><p id="voiceHelp"></p></div><button class="key" id="myVoice"></button></div>
+<div class="choice"><div><b>Stereo check</b><p>If music or voice does not work.</p></div><button class="key" id="openCheck">Open</button></div>
 </div>
 </div>
 </div>
+</div>
+<div id="check" class="sheet wide" role="dialog" aria-label="Stereo check">
+<div class="top"><h2>Stereo check</h2><button class="key first" id="closeCheck">Close</button></div>
+<div class="body"><div class="col" id="answers"></div>
+<div class="col"><div class="choice"><div><b>Song access</b><p>Lets the buttons reach every player and shows song names. Turn on Eagle Eye GPS in the list.</p></div><button class="key" id="checkAccess">Allow</button></div>
+<div class="choice"><div><b>Phone music</b><p>Play a song on the phone, then press.</p></div><button class="key" id="checkPlay">Play or pause</button></div>
+<div class="choice"><div><b>Recorded voice</b><p>You should hear two notes and a greeting.</p></div><button class="key" id="checkClip">Play</button></div>
+<div class="choice"><div><b>Stereo voice</b><p id="ttsHelp">Uses the voice engine of this stereo.</p></div><button class="key" id="checkTts">Play</button></div></div></div>
 </div>
 <div id="player" class="sheet" role="dialog" aria-label="Music player">
 <div class="top"><h2>Music</h2><div><button class="key" id="musicApp">Music app</button><button class="key" id="closePlayer">Close</button></div></div>
 <div class="body">
-<div id="bigcover"><span class="bars"><i></i><i></i><i></i><i></i></span><img alt=""></div>
+<div id="bigcover"><span class="bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><img alt=""></div>
 <div class="side">
 <div id="bigtitle"></div><div id="bigartist"></div>
 <div class="timing"><div class="line"><i id="bigplayed"></i></div><div id="times"><span id="now"></span><span id="length"></span></div></div>
 <div class="keys"><button id="big-voldown" aria-label="Volume down"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9ZM17 12h5"/></svg></button><button id="big-prev" aria-label="Previous track"><svg viewBox="0 0 24 24"><path d="M19 5 8 12l11 7ZM5 5v14"/></svg></button><button id="big-play" class="play" aria-label="Play or pause"><svg viewBox="0 0 24 24"><path class="playicon" d="M6 4v16l14-8Z"/><path class="pauseicon" d="M6 4h4v16H6ZM14 4h4v16h-4Z"/></svg></button><button id="big-next" aria-label="Next track"><svg viewBox="0 0 24 24"><path d="m5 5 11 7-11 7ZM19 5v14"/></svg></button><button id="big-volup" aria-label="Volume up"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9ZM17 12h5m-2.500-2.500v5"/></svg></button></div>
-<div id="allow"><span>To show song names, turn on Eagle Eye under Notification access. It reads the song only, not your messages.</span><button class="key" id="access">Allow</button></div>
+<div id="allow"><span>If the buttons do not reach your phone, or the song name is missing: press Allow and turn on Eagle Eye GPS. It never reads your messages.</span><button class="key" id="access">Allow</button></div>
 </div>
 </div>
 </div>
@@ -349,6 +373,16 @@ function saved(key){try{return localStorage.getItem(key)}catch(e){return null}}
 
 /* Music. Android tells us the song only after the user allows it. Until then the
    buttons work and the bars still show whether something is playing. */
+/* Some panels announce the song by broadcast, with keys nobody documents. */
+var aired={title:'',artist:''};
+window.tag=function(slot,b64){
+ var got={title:'',artist:''};
+ decode(b64).split('\n').forEach(function(line){
+  var f=line.split('\t'),k=f[0].toLowerCase(),v=(f[1]||'').trim();if(!v||v==='null')return;
+  if(/artist/.test(k))got.artist=v;else if(/title|song|^name$/.test(k))got.title=v
+ });
+ if(got.title){aired=got;askSong()}
+};
 var tune={state:'none',title:'',artist:'',length:0,at:0,since:0};
 function minutes(ms){var t=Math.floor(ms/1000);return Math.floor(t/60)+':'+pad(t%60)}
 function progress(){
@@ -363,39 +397,56 @@ function cover(src){
   if(src)img.src=src;else img.removeAttribute('src');
   el(id).className=src?'has':''
  });
- if(!src)el('media').style.backgroundColor=''
+ if(!src){el('media').style.backgroundColor='';el('player').style.background=''}
 }
-/* The card takes a dark shade of the cover's average colour. */
+/* The main colour of a picture. Strong colours count most, so a white symbol on a red icon
+   does not turn it grey. */
+function colourOf(img){
+ var c=document.createElement('canvas');c.width=c.height=16;
+ var x=c.getContext('2d');x.drawImage(img,0,0,16,16);
+ var d=x.getImageData(0,0,16,16).data,sum=[0,0,0],all=0;
+ for(var i=0;i<d.length;i+=4){
+  var w=(Math.max(d[i],d[i+1],d[i+2])-Math.min(d[i],d[i+1],d[i+2])+4)*d[i+3];
+  sum[0]+=d[i]*w;sum[1]+=d[i+1]*w;sum[2]+=d[i+2]*w;all+=w
+ }
+ return sum.map(function(v){return all?v/all:60})
+}
+/* The card and the player take a dark shade of the cover's colour. */
 el('cover').querySelector('img').onload=function(){
  try{
-  var c=document.createElement('canvas');c.width=c.height=1;
-  var x=c.getContext('2d');x.drawImage(this,0,0,1,1);
-  var p=x.getImageData(0,0,1,1).data,k=62/Math.max(62,p[0],p[1],p[2]);
-  el('media').style.backgroundColor='rgb('+[p[0],p[1],p[2]].map(function(v){return Math.round(v*k)}).join(',')+')'
+  var p=colourOf(this),k=62/Math.max(62,p[0],p[1],p[2]);
+  var tint=p.map(function(v){return Math.round(v*k)}).join(',');
+  el('media').style.backgroundColor='rgb('+tint+')';el('player').style.background='linear-gradient(120deg,rgb('+tint+'),#0d1013 75%)'
  }catch(e){}
 };
 function showTune(t){
- var fresh=t.title!==tune.title||t.artist!==tune.artist,locked=t.state.indexOf('locked')===0,on=t.state==='play'||t.state==='lockedplay';
+ var fresh=t.title!==tune.title||t.artist!==tune.artist,on=/play$/.test(t.state),locked=!t.title&&t.state.indexOf('none')!==0;
  tune=t;
  el('media').className=(on?'playing':'');
  el('player').className=el('player').className.replace(/ playing| locked/g,'')+(on?' playing':'')+(locked?' locked':'');
- el('title').textContent=t.title||(on?'Music playing':'Music');
+ el('title').textContent=t.title||(on?'Music is playing':'Music');
  el('artist').textContent=t.title?t.artist:locked?'Tap to show song names':'';
- el('bigtitle').textContent=t.title||(on?'Music playing':'Nothing is playing');
+ el('bigtitle').textContent=t.title||(on?'Music is playing':'Nothing is playing');
  el('bigartist').textContent=t.title?t.artist:'';
  progress();
  return fresh
 }
 window.song=function(state,b64){
  var f=b64?decode(b64).split('\n'):[],t={state:state,title:f[0]||'',artist:f[1]||'',length:+f[2]||0,at:(+f[3]||0)+(state==='play'?+f[4]||0:0),since:Date.now()};
+ if(!t.title&&state.indexOf('none')){t.title=aired.title;t.artist=aired.artist}
  if(showTune(t)){cover('');if(t.title&&nativeApp)action('art')}
 };
 window.art=function(b64){cover(b64&&tune.title?'data:image/jpeg;base64,'+b64:'')};
 function askSong(){if(nativeApp&&!document.hidden&&queue.indexOf('song')<0)action('song')}
 setInterval(function(){if(tune.state==='play')progress()},1000);
 setInterval(askSong,3000);
+setInterval(function(){if(nativeApp&&!document.hidden)action('link')},20000); /* the phone may connect later */
 ['','big-'].forEach(function(set){
- ['voldown','prev','play','next','volup'].forEach(function(id){el(set+id).onclick=function(){action(id);if(id.indexOf('vol'))setTimeout(askSong,700)}})
+ ['voldown','prev','play','next','volup'].forEach(function(id){el(set+id).onclick=function(){
+  action(id);if(!id.indexOf('vol'))return;setTimeout(askSong,700);
+  /* Nobody took the press: explain once how to let the buttons through. */
+  if(tune.state.indexOf('locked')===0&&!set&&saved('told')!=='1'){keep('told','1');el('player').className+=' open'}
+ }})
 });
 el('cover').onclick=el('song').onclick=function(){el('player').className+=' open'};
 function closePlayer(){el('player').className=el('player').className.replace(/ open/g,'')}
@@ -404,7 +455,7 @@ el('musicApp').onclick=function(){closePlayer();leaving();action('music')};
 el('access').onclick=function(){leaving();action('access')};
 
 /* Tap opens the saved app. Hold to choose a different one. */
-['maps','music','radio','phone'].forEach(function(id){
+['maps','music','radio'].forEach(function(id){
  var timer,held=false,touch=false,b=el(id);
  function stop(){clearTimeout(timer)}
  function begin(){held=false;stop();timer=setTimeout(function(){held=true;action('assign-'+id)},650)}
@@ -415,41 +466,73 @@ el('access').onclick=function(){leaving();action('access')};
  b.onclick=function(){if(!held){leaving();action(id)}held=false}
 });
 
-/* Lists sent by Android: installed apps or paired Bluetooth devices. */
+/* The app list from Android: one line per app, name and address. Icons follow one by one,
+   because drawing them all at once would freeze a slow panel. */
 function decode(b64){return decodeURIComponent(escape(atob(b64)))}
-function choose(title,help,lines,command){
- var list=el('list');
- el('chooserTitle').textContent=title;el('chooserHelp').textContent=help;list.textContent='';list.scrollTop=0;
- lines.map(function(text,i){return {text:text.split('\t'),i:i}})
- .sort(function(a,b){return a.text[0].toLowerCase()<b.text[0].toLowerCase()?-1:1})
- .forEach(function(row){
-  var b=document.createElement('button'),mark=document.createElement('i'),name=document.createElement('span');
-  mark.textContent=row.text[0].charAt(0).toUpperCase();name.textContent=row.text[0];
-  if(row.text[1]){var s=document.createElement('small');s.textContent=row.text[1];name.appendChild(s)}
-  b.appendChild(mark);b.appendChild(name);
-  b.onclick=function(){el('chooser').className='sheet';if(command==='launch/')leaving();action(command+row.i)};
-  list.appendChild(b)
- });
- el('chooser').className='sheet open'
+var slotNames={maps:'Maps',music:'Music',radio:'Radio'},listed=[],icons={},waiting=[],iconTimer;
+function dress(tile,src){
+ var img=document.createElement('img');
+ img.onload=function(){
+  try{ /* the tile takes the icon's own colour */
+   var p=colourOf(img),k=1/Math.max(70,p[0],p[1],p[2]);
+   var shade=function(v){return 'rgb('+p.map(function(n){return Math.round(14+n*k*v)}).join(',')+')'};
+   tile.style.background='linear-gradient(160deg,'+shade(112)+','+shade(42)+')'
+  }catch(e){}
+ };
+ img.alt='';img.src=src;tile.textContent='';tile.appendChild(img)
 }
-function rows(b64){return decode(b64).split('\n').slice(0,-1)}
-var slotNames={maps:'Maps',music:'Music',radio:'Radio',phone:'Phone'};
+function nextIcon(){
+ clearTimeout(iconTimer);
+ if(!waiting.length||el('chooser').className==='sheet')return;
+ action('icon/'+waiting[0]);iconTimer=setTimeout(function(){waiting.shift();nextIcon()},2500)
+}
+window.icon=function(i,b64){
+ var app=listed[i];
+ if(app&&b64){
+  icons[app.id]='data:image/png;base64,'+b64;
+  each(document.querySelectorAll('[data-app="'+i+'"] .tile'),function(tile){dress(tile,icons[app.id])})
+ }
+ if(waiting[0]===i){waiting.shift();nextIcon()}
+};
+function openApp(app){
+ el('chooser').className='sheet';
+ if(app.id){my.used[app.id]=(my.used[app.id]||0)+1;flush()}
+ leaving();action('launch/'+app.i)
+}
+function tiles(title,apps){
+ var list=el('list');
+ if(title){var h=document.createElement('h3');h.textContent=title;list.appendChild(h)}
+ apps.forEach(function(app){
+  var b=document.createElement('button'),tile=document.createElement('span'),name=document.createElement('span');
+  tile.className='tile';name.className='name';name.textContent=app.name;b.setAttribute('data-app',app.i);
+  if(icons[app.id])dress(tile,icons[app.id]);
+  else{tile.textContent=app.name.charAt(0).toUpperCase();if(nativeApp&&waiting.indexOf(app.i)<0)waiting.push(app.i)}
+  b.appendChild(tile);b.appendChild(name);b.onclick=function(){openApp(app)};list.appendChild(b)
+ })
+}
 window.appList=function(slot,b64){
- if(slot)choose('Choose your '+slotNames[slot]+' app','The '+slotNames[slot]+' button will open it from now on. Hold the button to change it.',rows(b64),'launch/');
- else choose('Apps','',rows(b64),'launch/')
+ listed=decode(b64).split('\n').slice(0,-1).map(function(line,i){var f=line.split('\t');return {name:f[0],id:f[1]||'',i:i}});
+ var all=listed.filter(function(a){return a.id.indexOf('pk.eagle.gps/')}).sort(function(a,b){return a.name.toLowerCase()<b.name.toLowerCase()?-1:1});
+ var often=all.filter(function(a){return my.used[a.id]>0}).sort(function(a,b){return my.used[b.id]-my.used[a.id]}).slice(0,stage.clientWidth>stage.clientHeight?6:4);
+ el('chooserTitle').textContent=slot?'Choose your '+slotNames[slot]+' app':'Apps';
+ el('chooserHelp').textContent=slot?'The '+slotNames[slot]+' button will open it from now on. Hold the button to change it.':'';
+ el('list').textContent='';el('list').scrollTop=0;waiting=[];
+ if(!slot&&often.length&&all.length>12){tiles('Most used',often);tiles('All apps',all)}else tiles('',all);
+ el('chooser').className='sheet open';nextIcon()
 };
 el('closeChooser').onclick=function(){el('chooser').className='sheet'};
 window.back=function(){
  if(root.className)endHello();
  else if(el('chooser').className!=='sheet')el('closeChooser').onclick();
  else if(/ open/.test(el('player').className))closePlayer();
+ else if(el('check').className!=='sheet wide')el('closeCheck').onclick();
  else if(el('mine').className!=='sheet')closeMine();
  else closeSheets()
 };
 
 
 /* What is remembered: the driver's choices, and the trip totals and places. */
-var my={name:'',to:'',say:'',plate:'',tone:'white',hello:true,voice:true,limit:0,dim:'auto'};
+var my={name:'',to:'',say:'',plate:'',tone:'white',hello:true,speak:'clip',style:'air',limit:0,dim:'auto',used:{}};
 var log={at:0,total:0,km:0,s:0,stop:0,top:0,from:0,last:0,past:[],home:null,work:null,lat:null,lon:null};
 function num(x){return typeof x==='number'&&isFinite(x)}
 function place(p){return p&&num(p.lat)&&num(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180?{lat:p.lat,lon:p.lon}:null}
@@ -461,12 +544,17 @@ function takeLog(had){
  if(Array.isArray(had.past))log.past=had.past.filter(function(p){return p&&num(p.from)&&num(p.km)&&num(p.s)&&num(p.top)}).slice(0,8)
 }
 var PLATES={white:['#d9dbd6','#14171a'],yellow:['#e2b21c','#14171a'],black:['#1a1d20','#e8e9e4']};
-var DIMS={auto:'Auto',on:'On',off:'Off'};
+var DIMS={auto:'Auto',on:'On',off:'Off'},SPEAK={clip:'Recorded',tts:'Stereo voice',off:'Off'},STYLES={air:'Airline',plain:'Simple'};
+function after(set,now){var k=Object.keys(set);return k[(k.indexOf(now)+1)%k.length]}
 function take(json){
  var had;try{had=JSON.parse(json)||{}}catch(e){return}
  for(var key in my)if(typeof had[key]===typeof my[key])my[key]=had[key];
  if(!PLATES[my.tone])my.tone='white';
  if(!DIMS[my.dim])my.dim='auto';
+ if(had.voice===false&&!had.speak)my.speak='off'; /* from version 1.0 */
+ if(!SPEAK[my.speak])my.speak='clip';
+ if(!STYLES[my.style])my.style='air';
+ var used={};if(my.used)Object.keys(my.used).slice(0,60).forEach(function(k){if(num(my.used[k]))used[k]=my.used[k]});my.used=used;
  if(!(my.limit>=30&&my.limit<=140&&my.limit%10===0))my.limit=0;
  takeLog(had.log)
 }
@@ -524,7 +612,7 @@ function clock(){
  }
  put('gRise',real?hour(rise):'–');put('gSet',real?hour(set):'–');
  var dark=t<r.getTime()-12e5||t>s.getTime()+12e5;
- document.body.className=my.dim==='on'||my.dim==='auto'&&dark?'dim':''
+ document.body.className=(my.dim==='on'||my.dim==='auto'&&dark?'dim':'')+(real&&dark?' dusk':'')
 }
 setInterval(clock,5000);
 
@@ -599,7 +687,7 @@ function count(v){
    var step=lastV*s/3600;log.km+=step;log.total+=step;log.s+=s;stint+=s;rest=0;
    if(!log.from)log.from=now;log.last=now;
    if(lastV>log.top)log.top=lastV;
-   if(stint>=restDue){restDue+=3600;notice('You have driven for '+span(stint)+'. Take a break.');say('You have been driving for '+Math.floor(stint/3600)+' hours. Please take a break.')}
+   if(stint>=restDue){restDue+=3600;notice('You have driven for '+span(stint)+'. Take a break.');say('You have been driving for '+Math.floor(stint/3600)+' hours. Please take a break.',['ding','rest'])}
   }else if(log.km>0){
    log.stop+=s;rest+=s;if(rest>600){stint=0;restDue=7200}
   }
@@ -613,7 +701,7 @@ function guard(v){
  stage.className=(v===null?'nofix':'')+(over?' over':'');
  if(!over){overSince=0;if(v===null||v<=my.limit)warned=0;return}
  if(!overSince)overSince=now;
- if(now-overSince>=2000&&now-warned>60000){warned=now;notice('Slow down. Your limit is '+my.limit+'.');chime();setTimeout(function(){say('Slow down. Your limit is '+my.limit+'.')},1000)}
+ if(now-overSince>=2000&&now-warned>60000){warned=now;notice('Slow down. Your limit is '+my.limit+'.');if(my.speak!=='clip'||!nativeApp)chime();setTimeout(function(){say('Slow down. Your limit is '+my.limit+'.',['ding','slow'])},my.speak==='tts'?1000:0)}
 }
 function showSpeed(){
  var v=speed===null?null:Math.round(speed);
@@ -633,9 +721,14 @@ function display(value,msg){clearTimeout(gpsTimer);speed=value;gpsText=msg;if(va
 window.signal=function(msg){display(null,msg)};
 window.sats=function(u,s){used=u;seen=s;if(speed===null)showSpeed();else put('status',used?'GPS, '+used+' satellites':'GPS')};
 window.sample=function(mps,acc,age,sigma,hasSpeed,hasBearing,bearing,hasAlt,alt,lat,lon){
- if(!(acc>=0&&acc<=25)||acc===null||!(age>=0&&age<3000)||!(sigma>=0&&sigma<=2))return display(null,'Weak GPS');
- var here=place({lat:lat,lon:lon});
+ /* Some receivers stamp a fix with the calendar time instead of the time since the stereo
+    started. That looks like the far future. Android hands over a fix once, so it is new. */
+ if(!num(acc)||acc<0||!num(age)||age>=3000)return display(null,'Weak GPS');
+ age=Math.max(0,age);
+ /* A rough fix is still good enough for the sunset and for a search nearby. */
+ var here=acc<=500&&place({lat:lat,lon:lon});
  if(here){var firstFix=log.lat===null;log.lat=here.lat;log.lon=here.lon;if(firstFix)clock()}
+ if(acc>25||!(sigma>=0&&sigma<=2)){display(null,'Weak GPS');accuracy=acc;return showDrive()}
  altitude=hasAlt&&num(alt)?alt:altitude;accuracy=acc;
  /* Compare in the original unit. 240 / 3.6 * 3.6 rounds just above 240. */
  if(!hasSpeed||!num(mps)||mps<0||mps>240/3.6)return display(null,'No speed yet');
@@ -685,9 +778,11 @@ function showMine(){
  t.textContent=plate;t.removeAttribute('textLength');
  if(plate&&t.getComputedTextLength()>84){t.setAttribute('textLength',84);t.setAttribute('lengthAdjust','spacingAndGlyphs')}
  el('bigplate').textContent=plate||'ABC 123';el('bigplate').className='tone-'+my.tone;el('bigplate').style.opacity=plate?1:.35;
- el('bigplate').style.fontSize=plate.length>8?'8.6vmin':'';
+ el('bigplate').style.fontSize=plate.length>8?'7.4vmin':'';
  each(el('tones').children,function(b){b.className='tone-'+b.getAttribute('data-tone')+(b.getAttribute('data-tone')===my.tone?' on':'')});
- [['myHello',my.hello],['myVoice',my.voice]].forEach(function(x){el(x[0]).textContent=x[1]?'On':'Off';el(x[0]).setAttribute('aria-pressed',x[1])});
+ put('myHello',my.hello?'On':'Off');el('myHello').setAttribute('aria-pressed',my.hello);
+ put('myStyle',STYLES[my.style]);put('myVoice',SPEAK[my.speak]);el('myTo').placeholder=brand();
+ put('voiceHelp',my.speak==='clip'?'Works on every stereo.':my.speak==='tts'?'Says your own words, if it can.':'No voice.');
  put('myDim',DIMS[my.dim]);put('limitText',my.limit?String(my.limit):'Off');
  el('limit').style.display=my.limit?'block':'none';put('limit',String(my.limit))
 }
@@ -702,10 +797,27 @@ boxes.forEach(function(x){
 fill();
 each(el('tones').children,function(b){b.onclick=function(){my.tone=b.getAttribute('data-tone');saveMine()}});
 el('myHello').onclick=function(){my.hello=!my.hello;saveMine()};
-el('myVoice').onclick=function(){my.voice=!my.voice;saveMine()};
-el('myDim').onclick=function(){my.dim=my.dim==='auto'?'on':my.dim==='on'?'off':'auto';saveMine();clock()};
+el('myVoice').onclick=function(){my.speak=after(SPEAK,my.speak);saveMine()};
+el('myStyle').onclick=function(){my.style=after(STYLES,my.style);saveMine()};
+el('myDim').onclick=function(){my.dim=after(DIMS,my.dim);saveMine();clock()};
 el('faster').onclick=function(){my.limit=my.limit?Math.min(140,my.limit+10):60;saveMine()};
 el('slower').onclick=function(){my.limit=my.limit>30?my.limit-10:0;saveMine()};
+/* What the stereo itself says it can do. A photo of this page explains most problems. */
+window.report=function(slot,b64){
+ var f=decode(b64).split('\n'),box=el('answers'),none=function(x){return !x||x==='null'};
+ box.textContent='';
+ [['Stereo',f[0]],['Android',f[1]+' (level '+f[2]+')'],['Song access',f[3]==='true'?'On':'Off'],['Phone connected',f[4]==='true'?'Yes':'No'],
+  ['Phone player',!none(f[6])?'Connected':none(f[5])?'Not offered':'No answer'],['Players',none(f[11].trim())?'None seen':f[11].trim().split(' ').map(function(x){return x.split('.').pop()}).join(', ')],
+  ['Volume',none(f[10])?f[8]+' of '+f[9]:'By the panel'],['Voice engine',none(f[7])?'None':f[7].split('.').slice(-2).join('.')]
+ ].forEach(function(x){var row=document.createElement('div'),b=document.createElement('b');row.className='fact';row.textContent=x[0];b.textContent=x[1];row.appendChild(b);box.appendChild(row)})
+};
+var checking;
+el('openCheck').onclick=function(){closeMine();el('check').className='sheet wide open';action('link');action('check');clearInterval(checking);checking=setInterval(function(){if(!document.hidden)action('check')},4000)};
+el('closeCheck').onclick=function(){clearInterval(checking);el('check').className='sheet wide'};
+el('checkAccess').onclick=function(){leaving();action('access')};
+el('checkPlay').onclick=function(){action('play');setTimeout(askSong,700)};
+el('checkClip').onclick=function(){action('clip/'+greeting().join(','))};
+el('checkTts').onclick=function(){trying=true;action('say/'+encodeURIComponent(speech()))};
 function closeMine(){if(el('mine').className==='sheet')return;if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();if(keeping!==null)flush();el('mine').className='sheet'}
 el('settings').onclick=function(){
  if(moving)return notice('Park first, then change settings.');
@@ -714,8 +826,8 @@ el('settings').onclick=function(){
 el('closeMine').onclick=closeMine;
 el('tryHello').onclick=function(){closeMine();hello(true)};
 
-/* Welcome: the car unlocks with two blinks, the headlights come on, and the voice speaks. */
-var steps=[],trying=false,retried=false;
+/* The start. Each step adds a word to the page's class, and the styles do the rest. */
+var steps=[],trying=false;
 function step(ms,fn){steps.push(setTimeout(fn,ms))}
 function chime(){
  var Sound=window.AudioContext||window.webkitAudioContext;if(!Sound)return;
@@ -730,29 +842,43 @@ function chime(){
   setTimeout(function(){a.close&&a.close()},2500)
  }catch(e){}
 }
-function speech(){return (my.name.trim()?my.name.trim()+', ':'')+'welcome to '+(my.to.trim()||'Eagle Eye')+'. '+(my.say.trim()||'Please fasten your seatbelt')+'.'}
-function say(text){if(nativeApp&&my.voice)action('say/'+encodeURIComponent(text))}
-function speak(){say(speech())}
-/* No voice engine answered. After a cold start it may only be late, so try once more. */
+function speech(){return 'Good '+part()+(my.name.trim()?', '+my.name.trim():'')+'. '+title()+'. '+(my.say.trim()||'Please fasten your seatbelt')+'.'}
+/* Two voices. The recorded one is part of this app and works everywhere. The stereo's own
+   voice can say any words, but many panels have none, so the recorded one steps in. */
+var NAMED='abdullah adnan ahmed ali asad ayesha bilal fahad faisal fatima hammad hamza hassan hussain ibrahim imran junaid kamran maryam saad sana shahid taha talha umar usman waqas zain'.split(' '),lastClips=[];
+function part(){var h=new Date().getHours();return h>=4&&h<12?'morning':h>=12&&h<17?'afternoon':'evening'}
+function brand(){return my.style==='air'?'Honda Airlines':'Eagle Eye'}
+function title(){return (my.style==='air'?'Welcome aboard ':'Welcome to ')+(my.to.trim()||brand())}
+function greeting(){
+ var name=my.name.trim().toLowerCase().split(/\s+/)[0],own=my.to.trim();
+ return ['ding',part(),NAMED.indexOf(name)<0?'captain':'n-'+name,my.style==='air'?(own?'aboard':'airline'):(own?'welcome':'plain')].concat(my.say.trim()?[]:'belt')
+}
+function say(text,clips){
+ if(!nativeApp||my.speak==='off')return;
+ lastClips=clips;action(my.speak==='tts'?'say/'+encodeURIComponent(text):'clip/'+clips.join(','))
+}
+function speak(){say(speech(),greeting())}
 window.mute=function(){
- if(trying)return notice('This stereo has no voice engine. Install Speech Services by Google.');
- if(!retried&&root.className){retried=true;step(2500,speak)}
+ if(trying){trying=false;notice('This stereo has no working voice. The recorded voice is used.')}
+ if(lastClips.length)action('clip/'+lastClips.join(','))
 };
+var look='';
+function show(word){look+=' '+word;root.className=look}
 function hello(now){
- endHello(true);trying=!!now;retried=false;
- var where='Welcome to '+(my.to.trim()||'Eagle Eye');
- el('who').textContent=my.name.trim();el('where').textContent=where;
+ endHello(true);trying=!!now&&my.speak==='tts';
+ el('who').textContent='Good '+part()+(my.name.trim()?', '+my.name.trim():'');el('where').textContent=title();
  el('saying').textContent=my.say.trim()||'Please fasten your seatbelt';
- root.className='hello';
+ look='';show('hello');
  el('where').style.fontSize='';
  var room=stage.clientWidth*.9,wide=el('where').scrollWidth;
  if(wide>room)el('where').style.fontSize=(parseFloat(getComputedStyle(el('where')).fontSize)*room/wide)+'px';
- step(900,function(){root.className='hello blip';if(my.voice)chime()});
- step(1150,function(){root.className='hello'});
- step(1450,function(){root.className='hello blip'});
- step(1700,function(){root.className='hello lit'});
- step(2000,speak);
- step(8500,function(){endHello()})
+ step(450,function(){show('one');if(my.speak==='clip')speak();else if(my.speak==='tts')chime()});
+ step(800,function(){show('lit')});
+ step(1200,function(){show('shown')});
+ if(my.speak==='tts')step(1900,speak);
+ step(2700,function(){show('dawn')});
+ step(5200,function(){show('belt')});
+ step(my.speak==='off'?8000:11500,function(){endHello()})
 }
 function endHello(quiet){
  steps.forEach(clearTimeout);steps=[];

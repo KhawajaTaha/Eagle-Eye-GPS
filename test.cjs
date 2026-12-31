@@ -33,7 +33,7 @@ async function gps(b){
  const p=await open(b,'assets/index.html');
  assert.equal(await p.text('speed'),'–');
  // speed m/s, accuracy, age, uncertainty, has speed
- for(const [v,a,t,s,has,w] of [[20,4,20,.2,true,'72'],[0,4,0,0,true,'0'],[240/3.6,4,0,0,true,'240'],[null,3,0,0,true,'–'],[0,3,0,0,false,'–'],[10,30,0,0,true,'–'],[10,null,0,0,true,'–'],[10,5,3000,0,true,'–'],[10,5,0,3,true,'–'],[100,4,0,0,true,'–']]){
+ for(const [v,a,t,s,has,w] of [[20,4,20,.2,true,'72'],[0,4,0,0,true,'0'],[240/3.6,4,0,0,true,'240'],[null,3,0,0,true,'–'],[0,3,0,0,false,'–'],[10,30,0,0,true,'–'],[10,null,0,0,true,'–'],[10,5,3000,0,true,'–'],[10,5,-40,0,true,'36'],[10,5,-1798728597000,0,true,'36'],[10,5,NaN,0,true,'–'],[10,5,0,3,true,'–'],[100,4,0,0,true,'–']]){
   await p.evaluate(x=>sample(...x),[v,a,t,s,has,false,0,false,0,...LAHORE]);assert.equal(await p.text('speed'),w,[v,a,t,s,has].join())}
  await p.evaluate(x=>sample(10,6,2750,0,true,false,0,false,0,...x),LAHORE);assert.equal(await p.text('speed'),'36');
  await p.waitForTimeout(550);assert.equal(await p.text('speed'),'–','an old speed is not left on screen');assert.equal(await p.text('status'),'GPS lost');
@@ -46,6 +46,9 @@ async function gps(b){
  await p.click('#facts');assert.equal(await p.text('gSats'),'9 of 17');assert.equal(await p.text('gAcc'),'4 m');assert.equal(await p.text('gAlt'),'217 m');assert.equal(await p.text('gPos'),'31.5204, 74.3587');
  await p.click('[data-close=drive]');
  await p.evaluate(()=>{signal('Searching');sats(0,6)});assert.equal(await p.text('status'),'Searching, sees 6');
+ // A rough fix gives the place and says how rough it is, but no speed.
+ await p.evaluate(()=>sample(10,60,0,0,true,false,0,false,0,24.8607,67.0011));assert.equal(await p.text('speed'),'–');assert.equal(await p.text('gAcc'),'60 m');assert.equal(await p.text('gPos'),'24.8607, 67.0011');
+ await p.evaluate(()=>{sample(10,900,0,0,true,false,0,false,0,1,2);fix(0)});assert.equal(await p.text('gPos'),'31.5204, 74.3587');
  // Bad positions are ignored.
  await p.evaluate(()=>sample(0,4,0,0,true,false,0,false,0,NaN,900));assert.equal(await p.text('gPos'),'31.5204, 74.3587');
  await p.done()
@@ -87,18 +90,20 @@ async function sun(b){
 }
 
 async function alerts(b){
- const p=await open(b,'test-output/panel.html',{at:[2026,11,31,9,0]}),said=async()=>{await p.waitForTimeout(1500);return (await p.took()).filter(x=>x.startsWith('say/')).map(x=>decodeURIComponent(x.slice(4)))};
+ const p=await open(b,'test-output/panel.html',{at:[2026,11,31,9,0]}),said=async()=>{await p.waitForTimeout(1500);return (await p.took()).filter(x=>/^(say|clip)/.test(x)).map(decodeURIComponent)};
  await p.evaluate(()=>boot(5));await p.click('#settings');assert.equal(await p.text('limitText'),'Off');assert.equal(await p.seen('limit'),false);
  await p.click('#faster');assert.equal(await p.text('limitText'),'60');await p.click('#slower');await p.click('#slower');await p.click('#slower');await p.click('#slower');assert.equal(await p.text('limitText'),'Off');
  for(let i=0;i<12;i++)await p.click('#faster');assert.equal(await p.text('limitText'),'140');for(let i=0;i<6;i++)await p.click('#slower');assert.equal(await p.text('limitText'),'80');await p.click('#closeMine');
  assert.equal(await p.text('limit'),'80');const red=()=>p.locator('main').evaluate(e=>e.className.includes('over'));
  await p.evaluate(()=>ride(82,10));assert.equal(await red(),false,'a small overshoot is allowed');
  await p.evaluate(()=>ride(90,1));assert.equal(await red(),true);assert.deepEqual(await said(),[],'one fast reading is not an alarm');
- await p.evaluate(()=>ride(90,20));assert.deepEqual(await said(),['Slow down. Your limit is 80.'],'once, not every second');
- await p.evaluate(()=>ride(90,50));assert.deepEqual(await said(),['Slow down. Your limit is 80.'],'again after a minute');
+ await p.evaluate(()=>ride(90,20));assert.deepEqual(await said(),['clip/ding,slow'],'once, not every second');
+ await p.click('#settings');assert.equal(await p.seen('mine'),false,'locked while driving');await p.evaluate(()=>ride(0,1));await p.click('#settings');await p.click('#myVoice');assert.equal(await p.text('myVoice'),'Stereo voice');await p.click('#closeMine');await p.evaluate(()=>ride(90,12));await said();
+ await p.evaluate(()=>ride(90,58));assert.deepEqual(await said(),['say/Slow down. Your limit is 80.'],'again after a minute');
+ await p.evaluate(()=>mute());assert.deepEqual(await said(),['clip/ding,slow'],'the recorded voice steps in');
  await p.evaluate(()=>ride(70,5));assert.equal(await red(),false);await p.took();
  // Two hours at the wheel.
- await p.evaluate(()=>ride(70,7200));assert.deepEqual(await said(),['You have been driving for 2 hours. Please take a break.']);
+ await p.evaluate(()=>ride(70,7200));assert.deepEqual(await said(),['say/You have been driving for 2 hours. Please take a break.']);
  await p.evaluate(()=>{ride(0,660);ride(70,3600)});assert.deepEqual(await said(),[],'a ten minute rest starts the count again');
  await p.evaluate(()=>ride(0,1));await p.click('#settings');await p.click('#myVoice');await p.click('#closeMine');await p.evaluate(()=>ride(120,10));assert.deepEqual(await said(),[],'voice off');
  await p.done()
@@ -119,17 +124,48 @@ async function places(b){
 // The page as it runs on the panel, with commands recorded instead of sent to Android.
 async function panel(b){
  const p=await open(b,'test-output/panel.html');
- const sent=async()=>{await p.waitForTimeout(500);return (await p.took()).filter(x=>x!=='song'&&!x.startsWith('keep/'))};
+ const sent=async()=>{await p.waitForTimeout(500);return (await p.took()).filter(x=>x!=='song'&&x!=='link'&&!/^(keep|icon)/.test(x))};
  await p.waitForTimeout(500);assert.deepEqual(await sent(),['boot','track'],'GPS starts by itself');
- for(const id of ['play','next','prev','volup','voldown','maps','music','radio','phone','apps'])await p.click('#'+id);
+ for(const id of ['play','next','prev','volup','voldown','maps','music','radio','apps'])await p.click('#'+id);
  await p.click('#settings');await p.click('#android');await p.click('#closeMine');await p.waitForTimeout(500);
- assert.deepEqual(await sent(),['play','next','prev','volup','voldown','maps','music','radio','phone','apps','settings'],'fast taps are all delivered');
+ assert.deepEqual(await sent(),['play','next','prev','volup','voldown','maps','music','radio','apps','settings'],'fast taps are all delivered');
  await p.evaluate(()=>signal('Start GPS'));await p.click('#fix');assert.deepEqual(await sent(),['gps']);
  await p.click('#radio',{delay:800});assert.deepEqual(await sent(),['assign-radio'],'hold changes the app');
- await p.evaluate(x=>appList('radio',x),b64('Zebra\n<b>Bob\'s</b>\nنقشہ\n'));
- assert.equal(await p.locator('#list b').count(),0,'labels are text, not markup');
+ await p.evaluate(x=>appList('radio',x),b64('Zebra\tz/1\n<b>Bob\'s</b>\tb/1\nنقشہ\tn/1\nEagle Eye GPS\tpk.eagle.gps/pk.eagle.gps.Home\n'));
+ assert.equal(await p.locator('#list b').count(),0,'labels are text, not markup');assert.equal(await p.locator('#list button').count(),3,'this app does not list itself');assert.equal(await p.locator('#phone').count(),0);
  await p.locator('#list button',{hasText:'Zebra'}).click();assert.deepEqual(await sent(),['launch/0'],'sorting keeps the original number');
- await p.evaluate(x=>appList('',x),b64('A\n'));await p.evaluate(()=>back());assert.equal(await p.seen('chooser'),false);
+ await p.evaluate(x=>appList('',x),b64('A\ta/1\n'));await p.evaluate(()=>back());assert.equal(await p.seen('chooser'),false);
+ await p.done()
+}
+
+// Icons come one at a time, a missing one does not stop the rest, and the apps used most move up.
+async function drawer(b){
+ const p=await open(b,'test-output/panel.html'),asked=async()=>{await p.waitForTimeout(350);return (await p.took()).filter(x=>x.startsWith('icon/'))};
+ await p.evaluate(()=>boot(5));await p.waitForTimeout(300);await p.took();
+ const list=b64([...Array(14)].map((_,i)=>`App ${String.fromCharCode(78-i)}\tx.y/z${i}`).join('\n')+'\n'),show=()=>p.evaluate(x=>appList('',x),list);
+ const red=await p.evaluate(()=>{const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d');g.fillStyle='#e01010';g.fillRect(0,0,96,96);g.fillStyle='#fff';g.fillRect(24,24,48,48);return c.toDataURL('image/png').split(',')[1]});
+ await show();assert.equal(await p.locator('#list h3').count(),0,'nothing used yet');
+ assert.deepEqual(await asked(),['icon/13'],'first on screen, first asked');await p.evaluate(x=>icon(13,x),red);assert.deepEqual(await asked(),['icon/12']);
+ await p.waitForTimeout(150);assert.equal(await p.locator('[data-app="13"] img').isVisible(),true);
+ const [r,g]=(await p.locator('[data-app="13"] .tile').evaluate(e=>e.style.background)).match(/\d+/g).slice(1).map(Number);assert.equal(r>2.5*g,true,'the tile is red, not grey: '+r+' '+g);
+ await p.evaluate(()=>icon(12,''));assert.deepEqual(await asked(),['icon/11']);await p.waitForTimeout(2600);assert.deepEqual(await asked(),['icon/10'],'no answer: carry on');
+ await p.locator('[data-app="13"]').click();await p.waitForTimeout(300);const sent=await p.took();assert.equal(sent.includes('launch/13'),true);assert.equal(sent.some(x=>x.startsWith('icon/')),false,'stops when closed');
+ await p.waitForTimeout(400);await p.took();await show();assert.deepEqual(await p.locator('#list h3').allTextContents(),['Most used','All apps']);assert.equal(await p.locator('[data-app="13"] img').count(),2,'icon remembered');
+ assert.deepEqual(await asked(),['icon/12']);await p.evaluate(()=>back());assert.equal(await p.seen('chooser'),false);
+ await p.done()
+}
+
+async function check(b){
+ const p=await open(b,'test-output/panel.html',{at:[2026,11,31,9,0]});await p.evaluate(()=>boot(5));await p.waitForTimeout(400);await p.took();
+ const sent=async()=>{await p.waitForTimeout(400);return (await p.took()).filter(x=>x!=='song')};
+ await p.click('#settings');await p.click('#openCheck');assert.equal((await sent()).join(),'link,check');
+ const rows=()=>p.locator('#answers b').allTextContents();
+ await p.evaluate(x=>report('',x),b64('SL8141E\n12\n31\nfalse\ntrue\ncom.android.bluetooth\nx@1\nnull\n8\n15\nnull\n\n'));
+ assert.deepEqual(await rows(),['SL8141E','12 (level 31)','Off','Yes','Connected','None seen','8 of 15','None']);
+ await p.evaluate(x=>report('',x),b64('S\n10\n29\ntrue\nfalse\nnull\nnull\ncom.google.android.tts\n0\n15\nx@2\ncom.android.bluetooth org.usb \n'));
+ assert.deepEqual(await rows(),['S','10 (level 29)','On','No','Not offered','bluetooth, usb','By the panel','android.tts']);
+ for(const [id,w] of [['checkAccess','access'],['checkPlay','play'],['checkClip','clip/ding,morning,captain,airline,belt'],['checkTts','say/Good morning. Welcome aboard Honda Airlines. Please fasten your seatbelt.']]){await p.click('#'+id);assert.equal((await sent()).map(decodeURIComponent).includes(w),true,w)}
+ await p.evaluate(()=>back());assert.equal(await p.seen('check'),false);await p.waitForTimeout(4300);assert.equal((await sent()).includes('check'),false,'stops asking when closed');
  await p.done()
 }
 
@@ -139,13 +175,13 @@ async function personal(b){
  assert.equal(await p.seen('plate'),false);
  await p.click('#settings');await p.fill('#myName','Taha <b>');await p.fill('#myTo','My Civic');await p.fill('#mySay','Seatbelt please');
  await p.fill('#myPlate','lea-1234!');await p.click('[data-tone=yellow]');assert.equal(await p.text('platetext'),'LEA-1234');
- await p.click('#myVoice');await p.reload();
+ await p.click('#myVoice');await p.click('#myVoice');await p.click('#myStyle');await p.reload();
  assert.equal(await p.text('platetext'),'LEA-1234');assert.equal(await p.locator('#plateback').getAttribute('fill'),'#e2b21c');
  await p.click('#settings');assert.equal(await p.inputValue('#myName'),'Taha <b>');assert.equal(await p.inputValue('#myPlate'),'LEA-1234');assert.equal(await p.text('myVoice'),'Off');
  for(const plate of ['A','WWWWWWWWWW','ICT 05 999']){
   await p.fill('#myPlate',plate);
   assert.equal(await p.evaluate(()=>{const a=document.getElementById('platetext').getBoundingClientRect(),c=document.getElementById('plateback').getBoundingClientRect();return a.left>c.left&&a.right<c.right}),true,plate+' fits the plate')}
- await p.click('#tryHello');assert.equal(await p.text('where'),'Welcome to My Civic');assert.equal(await p.text('who'),'Taha <b>');assert.equal(await p.text('saying'),'Seatbelt please');
+ await p.click('#tryHello');assert.equal(await p.text('where'),'Welcome to My Civic');assert.match(await p.text('who'),/^Good (morning|afternoon|evening), Taha <b>$/);assert.equal(await p.text('saying'),'Seatbelt please');
  await p.waitForTimeout(400);await p.click('#hello');assert.equal(await p.seen('hello'),false,'a tap skips the welcome');
  // Parked GPS wander must not lock typing. Driving closes the welcome and locks it.
  await p.evaluate(()=>fix(2));await p.click('#settings');assert.equal(await p.seen('mine'),true);await p.click('#tryHello');
@@ -154,12 +190,13 @@ async function personal(b){
 }
 
 async function welcome(b){
- const p=await open(b,'test-output/panel.html',{my:{name:'Taha',to:'My Civic',plate:'LEA 1234'}}),showing=()=>p.seen('hello');
+ const p=await open(b,'test-output/panel.html',{at:[2026,11,31,9,0],my:{name:'Taha',to:'My Civic',plate:'LEA 1234'}}),showing=()=>p.seen('hello');
+ const said=async()=>(await p.took()).filter(x=>/^(say|clip)/.test(x)).map(decodeURIComponent);
  await p.evaluate(()=>boot(20000));assert.equal(await showing(),true,'first start');
- await p.waitForTimeout(2500);const said=(await p.took()).filter(x=>x.startsWith('say/')).map(x=>decodeURIComponent(x.slice(4)));
- assert.deepEqual(said,['Taha, welcome to My Civic. Please fasten your seatbelt.']);
- await p.evaluate(()=>mute());await p.waitForTimeout(2700);assert.equal((await p.took()).filter(x=>x.startsWith('say/')).length,1,'a late voice engine gets a second chance');
- await p.waitForTimeout(3600);assert.equal(await showing(),false,'ends by itself');
+ await p.waitForTimeout(1000);assert.deepEqual(await said(),['clip/ding,morning,n-taha,aboard,belt'],'the voice starts with the lights');
+ await p.waitForTimeout(5800);for(const id of ['who','where','belt'])assert.equal(await p.locator('#'+id).evaluate(e=>getComputedStyle(e.closest('#hello>div')).opacity),'1',id);
+ assert.equal(await p.text('who')+'/'+await p.text('where'),'Good morning, Taha/Welcome aboard My Civic');
+ await p.waitForTimeout(5400);assert.equal(await showing(),false,'ends by itself');assert.deepEqual(await said(),[]);
  const start=async(up,store)=>{await p.evaluate(x=>{for(const k in x)localStorage.setItem(k,x[k]);Storage.prototype.setItem=()=>{}},store);await p.reload();await p.evaluate(u=>boot(u),up);return showing()};
  assert.equal(await start(900000,{up:'600000',away:'1'}),false,'back from Maps');
  assert.equal(await start(30000,{up:'600000',away:'1'}),true,'stereo restarted while Maps was open');
@@ -167,6 +204,10 @@ async function welcome(b){
  await p.evaluate(()=>document.getElementById('hello').click());await p.evaluate(()=>boot(700000));assert.equal(await showing(),false,'short pause');
  await p.evaluate(()=>boot(9900000));assert.equal(await showing(),true,'woke after a long sleep');
  await p.done();
+ for(const [my,at,clips,words] of [[{},[2026,11,31,15],'ding,afternoon,captain,airline,belt','Good afternoon. Welcome aboard Honda Airlines. Please fasten your seatbelt.'],[{name:'Zubair Khan',style:'plain',say:'Drive safe'},[2026,11,31,2],'ding,evening,captain,plain','Good evening, Zubair Khan. Welcome to Eagle Eye. Drive safe.']]){
+  const r=await open(b,'test-output/panel.html',{at,my:{...my,speak:'tts'}});await r.evaluate(()=>boot(5));await r.waitForTimeout(2500);
+  assert.deepEqual((await r.took()).filter(x=>/^(say|clip)/.test(x)).map(decodeURIComponent),['say/'+words]);
+  await r.evaluate(()=>mute());await r.waitForTimeout(300);assert.deepEqual((await r.took()).filter(x=>/^(say|clip)/.test(x)),['clip/'+clips]);await r.done()}
  const q=await open(b,'test-output/panel.html');await q.evaluate(()=>boot(5));assert.equal(await q.seen('hello'),false,'switched off');assert.equal(await q.locator('header').isVisible(),true);await q.done()
 }
 
@@ -178,11 +219,12 @@ async function kept(b){
  const all=await last();assert.equal(all.plate,'LEA 1234');assert.equal(all.name,'Taha');assert.equal(Math.round(all.log.km),10);assert.deepEqual(all.log.work,{lat:31.5204,lon:74.3587});
  await p.evaluate(()=>{localStorage.clear();Storage.prototype.setItem=()=>{}});await p.reload();assert.equal(await p.text('platetext'),'');assert.equal(await p.text('km'),'0.0 km');
  all.hello=true;await p.evaluate(x=>mine('',x),b64(JSON.stringify(all)));await p.evaluate(()=>boot(9));
- assert.equal(await p.text('platetext'),'LEA 1234');assert.equal(await p.inputValue('#myName'),'Taha');assert.equal(await p.text('who'),'Taha','the welcome uses the restored name');assert.equal(await p.text('km'),'10.0 km');
+ assert.equal(await p.text('platetext'),'LEA 1234');assert.equal(await p.inputValue('#myName'),'Taha');assert.match(await p.text('who'),/, Taha$/,'the welcome uses the restored name');assert.equal(await p.text('km'),'10.0 km');
  await p.evaluate(()=>mine('',''));assert.equal(await p.text('platetext'),'LEA 1234');
  // Damaged data must not stop the dashboard.
- for(const bad of ['{','null','[]','{"limit":7,"dim":"x","tone":"x","log":{"at":9e15,"km":"a","home":{"lat":999,"lon":0},"past":[null,{"from":1}]}}'])await p.evaluate(x=>mine('',x),b64(bad));
- assert.equal(await p.text('homeText'),'Not saved yet.');assert.equal(await p.text('limitText'),'Off');
+ for(const bad of ['{','null','[]','{"used":null}','{"used":{"a":"b"},"speak":"x","style":"y"}','{"limit":7,"dim":"x","tone":"x","log":{"at":9e15,"km":"a","home":{"lat":999,"lon":0},"past":[null,{"from":1}]}}'])await p.evaluate(x=>mine('',x),b64(bad));
+ assert.equal(await p.text('homeText'),'Not saved yet.');assert.equal(await p.text('limitText'),'Off');assert.equal(await p.text('myVoice'),'Recorded');
+ await p.evaluate(x=>mine('',x),b64('{"voice":false}'));assert.equal(await p.text('myVoice'),'Off','switched off in 1.0');
  await p.done()
 }
 
@@ -204,6 +246,12 @@ async function music(b){
  await p.evaluate(x=>song('pause',x),b64('B\n\n0\n0\n0\n'));assert.equal(await p.locator('#bigcover img').isVisible(),false,'old cover is gone');assert.equal(await p.text('now'),'');
  await p.evaluate(()=>back());assert.equal(await p.seen('player'),false);
  await p.evaluate(()=>song('none',''));assert.equal(await p.text('title'),'Music');
+ // A panel that announces the song by broadcast only.
+ await p.evaluate(()=>song('play',''));assert.equal(await p.text('title'),'Music is playing');
+ await p.evaluate(x=>tag('',x),b64('albumName\tX\ntitleName\tDil Se\nartistName\tA R Rahman\nplaying_time\t0\n'));await p.evaluate(()=>song('play',''));
+ assert.equal(await p.text('title')+'/'+await p.text('artist'),'Dil Se/A R Rahman');await p.evaluate(()=>song('none',''));assert.equal(await p.text('title'),'Music');
+ // Buttons that cannot reach anything explain themselves once.
+ await p.evaluate(x=>{tag('',x);song('locked','')},b64('title\t\n'));await p.click('#next');assert.equal(await p.seen('player'),true);await p.click('#closePlayer');await p.click('#next');assert.equal(await p.seen('player'),false);
  await p.done()
 }
 
@@ -211,29 +259,30 @@ async function screens(b,width,height){
  const p=await open(b,'assets/index.html',{size:[width,height],at:[2026,11,31,16,50],my:{hello:false,name:'Taha',to:'my Honda Civic 2005',plate:'CIVIC 05',limit:80}}),shot=n=>p.screenshot({path:`test-output/${n}-${width}x${height}.png`});
  assert.equal(await p.locator('#civic').evaluate(async e=>{const i=new Image;i.src=e.getAttribute('href');await i.decode();return i.naturalWidth}),960,'the car picture loads');
  // Nothing may leave the screen, be cut off, or cover something else.
- const check=async(box,scrolls)=>assert.deepEqual(await p.evaluate(([box,scrolls])=>{
+ const fits=async(box,scrolls)=>assert.deepEqual(await p.evaluate(([box,scrolls])=>{
   const root=document.querySelector(box),bad=[],r=[...root.querySelectorAll('button,input')].filter(e=>e.offsetWidth&&(box!=='main'||!e.closest('.sheet,#hello'))).map(e=>({id:e.id||e.textContent,b:e.getBoundingClientRect()}));
   r.forEach((x,i)=>{if(x.b.left<-1||x.b.right>innerWidth+1||!scrolls&&(x.b.top<-1||x.b.bottom>innerHeight+1))bad.push('outside '+x.id);
    r.slice(i+1).forEach(y=>{if(Math.min(x.b.right,y.b.right)-Math.max(x.b.left,y.b.left)>2&&Math.min(x.b.bottom,y.b.bottom)-Math.max(x.b.top,y.b.top)>2)bad.push(x.id+' covers '+y.id)})});
   root.querySelectorAll('.fact,#facts span,#fix,#dock button,#time,#sun,.key').forEach(e=>{if(e.offsetWidth&&e.scrollWidth>e.clientWidth+1)bad.push('cut off '+e.textContent)});
   return bad},[box,scrolls]),[],box+' '+width+'x'+height);
- await shot('idle');await check('main');
+ await shot('idle');await fits('main');
  // Longest realistic readings.
  await p.evaluate(x=>{song('play',x);sats(14,21);ride(128,7200);ride(188,60)},b64('Tajdar-e-Haram\nAtif Aslam\n622000\n205000\n0\n'));await p.waitForTimeout(500);
- await check('main');assert.deepEqual(await p.evaluate(()=>{
+ await fits('main');assert.deepEqual(await p.evaluate(()=>{
   const at=i=>document.getElementById(i).getBoundingClientRect(),s=document.createRange();s.selectNodeContents(document.getElementById('speed'));const v=s.getBoundingClientRect(),bad=[];
   if(v.right>at('facts').left)bad.push('speed reaches the trip');if(at('time').right>at('compass').left+1||at('compass').right>at('sun').left+1)bad.push('header');
   document.querySelectorAll('#facts span').forEach(e=>{const r=document.createRange();r.selectNode(e.firstChild);if(r.getBoundingClientRect().right>e.lastChild.getBoundingClientRect().left-2)bad.push('tight '+e.textContent)});return bad}),[],'readings '+width+'x'+height);
  await shot('fast');
  await p.evaluate(()=>{ride(0,3);skip(28e5);ride(40,700);ride(0,60)});
- await p.click('#facts');await shot('drive');await check('#drive',true);await p.click('[data-close=drive]');
- await p.click('#spots');await p.click('[data-save=home]');await shot('places');await check('#places',true);await p.click('[data-close=places]');
- await p.click('#settings');await shot('mine');await check('#mine',true);
- await p.click('#tryHello');await p.waitForTimeout(2300);await shot('hello');
+ await p.click('#facts');await shot('drive');await fits('#drive',true);await p.click('[data-close=drive]');
+ await p.click('#spots');await p.click('[data-save=home]');await shot('places');await fits('#places',true);await p.click('[data-close=places]');
+ await p.click('#settings');await shot('mine');await fits('#mine',true);
+ await p.click('#openCheck');await p.evaluate(x=>report('',x),b64('Quad-SL8141E\n12\n31\nfalse\ntrue\ncom.android.bluetooth\nx@1\ncom.google.android.tts\n8\n15\nnull\ncom.android.bluetooth com.android.chrome \n'));await shot('check');await fits('#check',true);await p.click('#closeCheck');
+ await p.click('#settings');await p.click('#tryHello');await p.waitForTimeout(6300);await shot('hello');
  assert.deepEqual(await p.evaluate(()=>[...document.querySelectorAll('#hello div')].filter(e=>{const r=e.getBoundingClientRect();return r.left<-1||r.right>innerWidth+1||r.top<-1||r.bottom>innerHeight+1}).length),0);await p.click('#hello');
  await p.evaluate(x=>song('play',x),b64('Tajdar-e-Haram, a very long title that needs two lines\nAtif Aslam\n622000\n205000\n0\n'));
- await p.click('#cover');await shot('player');await check('#player');await p.click('#closePlayer');
- await p.evaluate(x=>appList('radio',x),b64(['Radio','Spotify','YouTube','Bluetooth Music','Maps','Settings','File Manager','Chrome','Steering Wheel Control Setup','نقشہ'].join('\n')+'\n'));await shot('apps');
+ await p.click('#cover');await shot('player');await fits('#player');await p.click('#closePlayer');
+ await p.evaluate(x=>appList('radio',x),b64(['Radio','Spotify','YouTube','Bluetooth Music','Maps','Settings','File Manager','Chrome','Steering Wheel Control Setup','نقشہ'].map((n,i)=>n+'\ta/'+i).join('\n')+'\n'));await shot('apps');await fits('#chooser',true);
  await p.done()
 }
 
@@ -241,7 +290,8 @@ function writePanel(){
  let html=fs.readFileSync('assets/index.html','utf8');
  for(const [a,c] of [["location.href.indexOf('file:///android_asset/')===0",'true'],["location.href='eagle://'+queue.shift()",'(window.sent=window.sent||[]).push(queue.shift())']]){
   assert.equal(html.split(a).length,2,a);html=html.replace(a,()=>c)}
- fs.mkdirSync('test-output',{recursive:true});fs.writeFileSync('test-output/panel.html',html);
+ fs.mkdirSync('test-output',{recursive:true});
+ if(!fs.existsSync('test-output/panel.html')||fs.readFileSync('test-output/panel.html','utf8')!==html)fs.writeFileSync('test-output/panel.html',html);
  fs.copyFileSync('assets/civic.webp','test-output/civic.webp');
 }
 
@@ -250,12 +300,15 @@ function writePanel(){
  await new Promise(f=>site.listen(0,'127.0.0.1',f));base='http://127.0.0.1:'+site.address().port+'/';
  const b=await chromium.launch({channel:'chrome',headless:true,timeout:60000});
  try{
-  // Some tests measure time, so a small machine runs fewer of them at once.
+  // `node test.cjs music|welcome` runs a part. Some tests measure time, so a small machine
+  // runs fewer of them at once.
+  const all='panel drawer check alerts welcome music kept gps trips sun places personal screen screen screen screen screen'.split(' '),wanted=all.map(n=>new RegExp(process.argv[2]||'').test(n));
   const failed=[],named=(n,f)=>async x=>{try{await f(x)}catch(e){e.message=n+': '+e.message;failed.push(e)}};
-  const jobs=[panel,alerts,welcome,music,kept,gps,trips,sun,places,personal].map(f=>named(f.name,f)).concat([[1024,600],[800,480],[1280,720],[1280,480],[600,1024]].map(s=>named('screen '+s,x=>screens(x,...s))));
+  const jobs=[panel,drawer,check,alerts,welcome,music,kept,gps,trips,sun,places,personal].map(f=>named(f.name,f)).concat([[1024,600],[800,480],[1280,720],[1280,480],[600,1024]].map(s=>named('screen '+s,x=>screens(x,...s)))).filter((_,i)=>wanted[i]);
   const lane=async()=>{while(jobs.length)await jobs.shift()(b)};
   await Promise.all([...Array(Math.max(2,Math.min(jobs.length,os.cpus().length)))].map(lane));
   if(failed.length)throw new Error(failed.map(e=>String(e.stack).slice(0,1100)).join('\n\n'));
-  console.log('GPS, compass, trips, sunrise, alerts, places, music, welcome, number plate, shortcuts and layout passed')
+  if(process.argv[2])return console.log(all.filter((_,i)=>wanted[i]).join(', ')+' passed');
+  console.log('GPS, compass, trips, sunrise, alerts, places, music, apps, stereo check, welcome, number plate, shortcuts and layout passed')
  }finally{await b.close();site.close()}
 })().catch(e=>{console.error(e.message);if(process.env.GITHUB_ACTIONS)console.log('::error::'+e.message.slice(0,1800).replace(/%/g,'%25').replace(/\r?\n/g,'%0A'));process.exitCode=1});

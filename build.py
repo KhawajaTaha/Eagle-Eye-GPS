@@ -11,7 +11,31 @@ from cryptography.x509.oid import NameOID
 from dex import u,h,pad
 from dashboard import d
 
-def manifest():
+def home(start,end,leaf):
+    start('manifest',package='pk.eagle.gps',versionCode=2,versionName='1.1')
+    leaf('uses-sdk',minSdkVersion=23,targetSdkVersion=28)
+    for perm in ('ACCESS_COARSE_LOCATION','ACCESS_FINE_LOCATION','BLUETOOTH'):
+        leaf('uses-permission',name='android.permission.'+perm)
+    start('application',label='Eagle Eye GPS',theme=(1,0x01030007),hardwareAccelerated=True)
+    start('activity',name='pk.eagle.gps.Home',exported=True,launchMode=2,screenOrientation=0,configChanges=0x1ff0,windowSoftInputMode=0x20)
+    for category in ('LAUNCHER','HOME'):
+        start('intent-filter')
+        leaf('action',name='android.intent.action.MAIN')
+        leaf('category',name='android.intent.category.'+category)
+        if category=='HOME':leaf('category',name='android.intent.category.DEFAULT')
+        end('intent-filter')
+    end('activity')
+    # Lets the dashboard show the song name, after the user allows it in Android settings.
+    start('service',name='pk.eagle.gps.Player',label='Eagle Eye GPS song names',exported=True,
+        permission='android.permission.BIND_NOTIFICATION_LISTENER_SERVICE')
+    start('intent-filter')
+    leaf('action',name='android.service.notification.NotificationListenerService')
+    end('intent-filter')
+    end('service')
+    end('application')
+    end('manifest')
+
+def manifest(content=home):
     # Android binary XML. The name IDs are public android.R.attr identifiers.
     rid={'theme':0,'label':1,'name':3,'permission':6,'exported':16,'launchMode':29,'screenOrientation':30,'configChanges':31,
         'minSdkVersion':0x20c,'windowSoftInputMode':0x22b,'versionCode':0x21b,'versionName':0x21c,
@@ -39,28 +63,7 @@ def manifest():
         xml.append(chunk(0x102,line,pack('<II6H',no,sid(tag),20,20,len(attrs),0,0,0)+items))
     def end(tag):xml.append(chunk(0x103,line,u(no)+u(sid(tag))))
     def leaf(tag,**attrs):start(tag,**attrs);end(tag)
-    start('manifest',package='pk.eagle.gps',versionCode=1,versionName='1.0')
-    leaf('uses-sdk',minSdkVersion=23,targetSdkVersion=28)
-    for perm in ('ACCESS_COARSE_LOCATION','ACCESS_FINE_LOCATION'):
-        leaf('uses-permission',name='android.permission.'+perm)
-    start('application',label='Eagle Eye GPS',theme=(1,0x01030007),hardwareAccelerated=True)
-    start('activity',name='pk.eagle.gps.Home',exported=True,launchMode=2,screenOrientation=0,configChanges=0x1ff0,windowSoftInputMode=0x20)
-    for category in ('LAUNCHER','HOME'):
-        start('intent-filter')
-        leaf('action',name='android.intent.action.MAIN')
-        leaf('category',name='android.intent.category.'+category)
-        if category=='HOME':leaf('category',name='android.intent.category.DEFAULT')
-        end('intent-filter')
-    end('activity')
-    # Lets the dashboard show the song name, after the user allows it in Android settings.
-    start('service',name='pk.eagle.gps.Player',label='Eagle Eye GPS song names',exported=True,
-        permission='android.permission.BIND_NOTIFICATION_LISTENER_SERVICE')
-    start('intent-filter')
-    leaf('action',name='android.service.notification.NotificationListenerService')
-    end('intent-filter')
-    end('service')
-    end('application')
-    end('manifest')
+    content(start,end,leaf)
     xml.append(chunk(0x101,line,u(prefix)+u(ns)))
     offsets=b''
     data=b''
@@ -106,7 +109,7 @@ def v1(files,key,cert):
     files.update({'META-INF/MANIFEST.MF':mf,'META-INF/EAGLE.SF':sf,'META-INF/EAGLE.RSA':sig})
     f=io.BytesIO()
     with zipfile.ZipFile(f,'w',zipfile.ZIP_DEFLATED) as z:
-        for k,v in files.items():z.writestr(k,v)
+        for k,v in files.items():z.writestr(k,v,zipfile.ZIP_STORED if k.endswith('.wav') else None) # Android streams sounds straight from the APK
     return f.getvalue()
 
 def v2(apk,key,cert):
@@ -130,7 +133,7 @@ def v2(apk,key,cert):
 
 if __name__=='__main__':
     files={'AndroidManifest.xml':manifest(),'classes.dex':d.build()}
-    for name in ('assets/index.html','assets/civic.webp'):files[name]=Path(name).read_bytes()
+    for name in ['assets/index.html','assets/civic.webp']+sorted(p.as_posix() for p in Path('assets/voice').glob('*.wav')):files[name]=Path(name).read_bytes()
     key,cert=signer()
     apk=v2(v1(files,key,cert),key,cert)
     Path('EagleEyeGPS.apk').write_bytes(apk)
